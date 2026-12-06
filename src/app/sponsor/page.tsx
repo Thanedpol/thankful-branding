@@ -36,20 +36,45 @@ async function getProfile(): Promise<SiteProfile | null> {
   return (data as SiteProfile | null) ?? null;
 }
 
+// The services as vertical price cards. Every line is something already
+// promised elsewhere on this page or agreed with the owner — no extras.
+const SHARED_INCLUDED = [
+  "ลงช่อง Thankful บน YouTube (TikTok / Instagram ตามที่ตกลงกัน)",
+  "ติดป้ายบอกผู้ชมว่าเป็นงานที่ได้รับการสนับสนุน",
+  "เล่าตามจริง รวมถึงข้อจำกัดของสินค้า",
+];
+
 const SERVICES = [
   {
     name: "สรุปงาน Event ที่มีเรื่อง AI",
-    detail: "รับทั้งงานครึ่งวันและเต็มวัน ไปงานจริง แล้วเล่าเป็นคลิปให้คนที่ไม่ได้ไปเข้าใจ",
+    detail: "ไปงานจริง แล้วเล่าเป็นคลิปให้คนที่ไม่ได้ไปเข้าใจ",
     price: 5000,
-    unit: "บาท",
+    per: "งาน",
+    spec: ["ครึ่งวัน หรือ เต็มวัน", "คลิปสรุปภาษาไทย"],
+    included: ["เล่า Session, Speaker, บูธ และผลิตภัณฑ์ใหม่", ...SHARED_INCLUDED],
+    excluded: [] as string[],
   },
   {
     name: "สรุปแอปฯ และ Platform ของแต่ละบริษัท",
-    detail: "เล่าที่มาและความหมายของแอปฯ หรือ Platform นั้น เป็นภาษาไทยที่เข้าใจง่าย รับเฉพาะแอปฯ หรือ Platform ที่มี AI เท่านั้น ไม่มี AI ไม่รีวิว",
+    detail: "เล่าที่มาและความหมายของแอปฯ หรือ Platform นั้น เป็นภาษาไทยที่เข้าใจง่าย",
     price: 2000,
-    unit: "บาท / คลิป",
+    per: "คลิป",
+    spec: ["รับเฉพาะแอปฯ / Platform ที่มี AI", "1 คลิป"],
+    included: ["เล่าที่มา ความหมาย และใช้ทำอะไร", ...SHARED_INCLUDED],
+    excluded: ["แอปฯ หรือ Platform ที่ไม่มี AI — ไม่รีวิว", "รีวิวสินค้าเกี่ยวกับ Gadget AI — ยังไม่เปิดรับ"],
   },
 ];
+
+const Check = () => (
+  <svg aria-hidden viewBox="0 0 20 20" className="mt-0.5 h-4 w-4 shrink-0 text-cyan" fill="none" stroke="currentColor" strokeWidth="2.2">
+    <path d="m4.5 10.5 3.5 3.5 7.5-8" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+const Cross = () => (
+  <svg aria-hidden viewBox="0 0 20 20" className="mt-0.5 h-4 w-4 shrink-0 text-muted" fill="none" stroke="currentColor" strokeWidth="2">
+    <path d="m5.5 5.5 9 9m0-9-9 9" strokeLinecap="round" />
+  </svg>
+);
 
 // Why work with Thankful — each point rests on something checkable on this
 // site or the channel (topics, language, events already covered).
@@ -116,7 +141,7 @@ export default async function SponsorPage() {
           ...SERVICES.map((s) => ({
             "@type": "Service",
             name: s.name,
-            description: s.detail,
+            description: [s.detail, ...s.spec, ...s.excluded].join(" · "),
             provider: { "@id": PERSON_ID },
             areaServed: "TH",
             offers: {
@@ -175,41 +200,69 @@ export default async function SponsorPage() {
           <StatGrid stats={YOUTUBE} />
 
           <h2 className="mt-12 font-display text-2xl font-bold text-ink">บริการและราคาเริ่มต้น</h2>
-          <ul className="mt-4 space-y-3">
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
             {SERVICES.map((s, i) => (
-              <li
+              <article
                 key={s.name}
-                className="flex flex-col gap-3 rounded-xl border border-line/10 p-5 sm:flex-row sm:items-start sm:justify-between"
+                aria-labelledby={`svc-${i}`}
+                className="flex flex-col rounded-2xl border border-line/15 bg-surface/[0.03] p-6"
               >
-                <div className="flex gap-4">
-                  <span className="font-mono text-sm text-cyan">0{i + 1}</span>
-                  <div>
-                    <h3 className="font-display text-lg font-bold leading-snug text-ink">{s.name}</h3>
-                    <p className="mt-1 text-sm leading-relaxed text-muted">{s.detail}</p>
-                  </div>
-                </div>
-                <p className="shrink-0 pl-8 sm:pl-0 sm:text-right">
-                  <span className="block font-mono text-[11px] text-muted">เริ่มต้น</span>
-                  <span className="font-display text-xl font-bold text-cyan">
-                    {thb(s.price)} {s.unit}
+                <p className="font-mono text-[11px] text-cyan">0{i + 1}</p>
+                <h3 id={`svc-${i}`} className="mt-1 font-display text-xl font-bold leading-snug text-ink sm:min-h-[3.5rem]">
+                  {s.name}
+                </h3>
+                <p className="mt-2 text-sm leading-relaxed text-muted sm:min-h-[4.5rem]">{s.detail}</p>
+
+                <p className="mt-5 flex items-end gap-2">
+                  <span className="font-display text-4xl font-bold leading-none text-ink">฿{thb(s.price)}</span>
+                  <span className="pb-0.5 text-xs leading-tight text-muted">
+                    เริ่มต้น
+                    <br />/ {s.per}
                   </span>
                 </p>
-              </li>
+
+                <ul className="mt-5 space-y-2 rounded-xl bg-surface/[0.06] p-4 text-sm text-ink/90">
+                  {s.spec.map((line) => (
+                    <li key={line} className="flex gap-2">
+                      <span aria-hidden className="text-muted">
+                        —
+                      </span>
+                      {line}
+                    </li>
+                  ))}
+                </ul>
+
+                <a
+                  href={MESSENGER_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn-neon mt-5 w-full justify-center"
+                >
+                  ขอใบเสนอราคา ↗
+                </a>
+
+                <ul className="mt-6 space-y-3 text-sm">
+                  {s.included.map((line) => (
+                    <li key={line} className="flex gap-2.5 leading-snug text-ink/90">
+                      <Check />
+                      {line}
+                    </li>
+                  ))}
+                  {s.excluded.map((line) => (
+                    <li key={line} className="flex gap-2.5 leading-snug text-muted">
+                      <Cross />
+                      <span>
+                        <span className="sr-only">ไม่รวม: </span>
+                        {line}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </article>
             ))}
-          </ul>
-          <p className="mt-3 text-sm text-muted">
+          </div>
+          <p className="mt-4 text-sm text-muted">
             อยากได้หลายชิ้นรวมกัน เช่น คลิปยาว + Shorts + โพสต์ TikTok และ Instagram ส่งรายละเอียดมาเพื่อขอใบเสนอราคา
-          </p>
-          <p
-            role="note"
-            className="mt-4 flex items-start gap-3 rounded-xl border border-amber-400/40 bg-amber-400/10 px-4 py-3 text-sm leading-relaxed text-ink/90"
-          >
-            <span aria-hidden className="mt-0.5">
-              ⚠
-            </span>
-            <span>
-              <strong className="font-semibold">ยังไม่เปิดรับรีวิวสินค้าเกี่ยวกับ Gadget AI</strong>
-            </span>
           </p>
 
           <h2 className="mt-12 font-display text-2xl font-bold text-ink">งาน Event ที่เคยสรุป</h2>
