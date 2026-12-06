@@ -110,11 +110,11 @@ const MESSENGER_URL = "https://m.me/Thankhuge2016";
 
 // "สนับสนุนช่อง": a like and a follow on each platform instead of money.
 const FOLLOW = [
-  { name: "YouTube", handle: "@Thankful2026", url: YT_SUBSCRIBE_URL, action: "กดติดตาม", short: "YT", color: "#ff0033" },
-  { name: "Facebook", handle: "facebook.com/Thankhuge2016", url: "https://www.facebook.com/Thankhuge2016", action: "กดถูกใจ", short: "f", color: "#1877f2" },
-  { name: "Facebook", handle: "Thank Thanedpol", url: "https://www.facebook.com/Lastmemever", action: "กดติดตาม", short: "f", color: "#1877f2" },
-  { name: "TikTok", handle: "@thankful63", url: "https://www.tiktok.com/@thankful63", action: "กดติดตาม", short: "TT", color: "#111111" },
-  { name: "Instagram", handle: "@newerathank", url: "https://www.instagram.com/newerathank/", action: "กดติดตาม", short: "IG", color: "#d62976" },
+  { name: "YouTube", handle: "@Thankful2026", url: YT_SUBSCRIBE_URL, action: "กดติดตาม", logo: "/social/youtube.png" },
+  { name: "Facebook", handle: "facebook.com/Thankhuge2016", url: "https://www.facebook.com/Thankhuge2016", action: "กดถูกใจ", logo: "/social/facebook.png" },
+  { name: "Facebook", handle: "Thank Thanedpol", url: "https://www.facebook.com/Lastmemever", action: "กดติดตาม", logo: "/social/facebook.png" },
+  { name: "TikTok", handle: "@thankful63", url: "https://www.tiktok.com/@thankful63", action: "กดติดตาม", logo: "/social/tiktok.png" },
+  { name: "Instagram", handle: "@newerathank", url: "https://www.instagram.com/newerathank/", action: "กดติดตาม", logo: "/social/instagram.png" },
 ];
 
 function StatGrid({ stats }: { stats: Stat[] }) {
@@ -327,13 +327,8 @@ export default async function SponsorPage() {
                     rel="noopener noreferrer me"
                     className="group flex items-center gap-3 rounded-xl border border-line/15 p-4 transition-colors hover:border-cyan/50"
                   >
-                    <span
-                      aria-hidden
-                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white"
-                      style={{ background: f.color }}
-                    >
-                      {f.short}
-                    </span>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={f.logo} alt="" width={40} height={40} loading="lazy" className="h-10 w-10 shrink-0 rounded-lg object-contain" />
                     <span className="min-w-0 flex-1">
                       <span className="block font-semibold text-ink group-hover:text-cyan">{f.name}</span>
                       <span className="block truncate text-xs text-muted">{f.handle}</span>
