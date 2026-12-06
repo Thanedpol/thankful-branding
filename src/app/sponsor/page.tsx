@@ -4,7 +4,7 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import JsonLd from "@/components/JsonLd";
 import { SITE_URL, PERSON_ID, breadcrumbJsonLd, jsonLdGraph } from "@/lib/seo";
-import { YT_CHANNEL_URL, SERIES } from "@/lib/youtube";
+import { YT_CHANNEL_URL, YT_SUBSCRIBE_URL, SERIES } from "@/lib/youtube";
 import EmailActions from "@/components/EmailActions";
 import { AUDIENCE, YOUTUBE, YT_PERIOD, EVENTS_COVERED, type Stat } from "@/lib/sponsor";
 import { createPublicClient } from "@/lib/supabase/public";
@@ -101,10 +101,16 @@ const STEPS = [
 
 const thb = (n: number) => n.toLocaleString("th-TH");
 
-// Opens an Instagram DM thread with @newerathank.
-const IG_DM_URL = "https://ig.me/m/newerathank";
 // Messenger chat with facebook.com/Thankhuge2016 — the preferred way to get in touch.
 const MESSENGER_URL = "https://m.me/Thankhuge2016";
+
+// "สนับสนุนช่อง": a like and a follow on each platform instead of money.
+const FOLLOW = [
+  { name: "YouTube", handle: "@Thankful2026", url: YT_SUBSCRIBE_URL, action: "กดติดตาม", short: "YT", color: "#ff0033" },
+  { name: "Facebook", handle: "facebook.com/Thankhuge2016", url: "https://www.facebook.com/Thankhuge2016", action: "กดถูกใจ", short: "f", color: "#1877f2" },
+  { name: "TikTok", handle: "@thankful63", url: "https://www.tiktok.com/@thankful63", action: "กดติดตาม", short: "TT", color: "#111111" },
+  { name: "Instagram", handle: "@newerathank", url: "https://www.instagram.com/newerathank/", action: "กดติดตาม", short: "IG", color: "#d62976" },
+];
 
 function StatGrid({ stats }: { stats: Stat[] }) {
   return (
@@ -304,31 +310,36 @@ export default async function SponsorPage() {
               สนับสนุนช่องแบบรายบุคคล
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-muted">
-              ถ้าคลิปของ Thankful ช่วยให้คุณเข้าใจ AI มากขึ้น และอยากช่วยให้มีคลิปใหม่ต่อไป สนับสนุนได้ทุกจำนวน
-              ทักมาทาง Messenger (แนะนำ) อีเมล หรือ DM ทาง Instagram แล้วจะส่ง QR พร้อมเพย์ให้ครับ
+              ถ้าคลิปของ Thankful ช่วยให้คุณเข้าใจ AI มากขึ้น ฝากกดถูกใจ และกดติดตามช่องทางที่คุณใช้ได้เลยครับ
+              แค่นี้ก็ช่วยให้คลิปไปถึงคนอื่นได้มากขึ้นแล้ว
             </p>
-            {/* Fan support: no QR on the page yet — people ask and get one privately. */}
-            <div className="mt-5">
-              <a href={MESSENGER_URL} target="_blank" rel="noopener noreferrer" className="btn-neon">
-                ขอ QR ทาง Messenger ↗
-              </a>
-              <span className="ml-3 font-mono text-[11px] text-cyan">แนะนำ</span>
-            </div>
-            <p className="mt-5 font-mono text-[11px] text-muted">หรือทางอีเมล</p>
-            <EmailActions
-              className="mt-2"
-              label="ขอ QR ทาง Gmail"
-              subject="สนับสนุนช่อง Thankful"
-              body="สวัสดีครับคุณแต้ง อยากสนับสนุนช่อง Thankful ขอ QR พร้อมเพย์หน่อยครับ"
-            />
-            <a
-              href={IG_DM_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-4 inline-block text-sm text-cyan hover:underline"
-            >
-              หรือทัก DM ทาง Instagram ↗
-            </a>
+            <ul className="mt-5 grid gap-3 sm:grid-cols-2">
+              {FOLLOW.map((f) => (
+                <li key={f.name}>
+                  <a
+                    href={f.url}
+                    target="_blank"
+                    rel="noopener noreferrer me"
+                    className="group flex items-center gap-3 rounded-xl border border-line/15 p-4 transition-colors hover:border-cyan/50"
+                  >
+                    <span
+                      aria-hidden
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white"
+                      style={{ background: f.color }}
+                    >
+                      {f.short}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-semibold text-ink group-hover:text-cyan">{f.name}</span>
+                      <span className="block truncate text-xs text-muted">{f.handle}</span>
+                    </span>
+                    <span className="shrink-0 text-sm text-cyan">
+                      {f.action} ↗<span className="sr-only"> (แท็บใหม่)</span>
+                    </span>
+                  </a>
+                </li>
+              ))}
+            </ul>
           </section>
 
           <section id="contact" className="mt-8 scroll-mt-28 rounded-2xl border border-cyan/30 p-6 sm:p-8">
