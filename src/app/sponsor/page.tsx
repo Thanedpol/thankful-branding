@@ -4,7 +4,8 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import JsonLd from "@/components/JsonLd";
 import { SITE_URL, PERSON_ID, breadcrumbJsonLd, jsonLdGraph } from "@/lib/seo";
-import { YT_CHANNEL_URL, YT_SUBSCRIBE_URL, SERIES } from "@/lib/youtube";
+import { YT_CHANNEL_URL, SERIES } from "@/lib/youtube";
+import FollowLinks from "@/components/FollowLinks";
 import EmailActions from "@/components/EmailActions";
 import { AUDIENCE, YOUTUBE, YT_PERIOD, EVENTS_COVERED, type Stat } from "@/lib/sponsor";
 import { createPublicClient } from "@/lib/supabase/public";
@@ -108,14 +109,6 @@ const thb = (n: number) => n.toLocaleString("th-TH");
 // Messenger chat with facebook.com/Thankhuge2016 — the preferred way to get in touch.
 const MESSENGER_URL = "https://m.me/Thankhuge2016";
 
-// "สนับสนุนช่อง": a like and a follow on each platform instead of money.
-const FOLLOW = [
-  { name: "YouTube", handle: "@Thankful2026", url: YT_SUBSCRIBE_URL, action: "กดติดตาม", logo: "/social/youtube.png" },
-  { name: "Facebook", handle: "facebook.com/Thankhuge2016", url: "https://www.facebook.com/Thankhuge2016", action: "กดถูกใจ", logo: "/social/facebook.png" },
-  { name: "Facebook", handle: "Thank Thanedpol", url: "https://www.facebook.com/Lastmemever", action: "กดติดตาม", logo: "/social/facebook.png" },
-  { name: "TikTok", handle: "@thankful63", url: "https://www.tiktok.com/@thankful63", action: "กดติดตาม", logo: "/social/tiktok.png" },
-  { name: "Instagram", handle: "@newerathank", url: "https://www.instagram.com/newerathank/", action: "กดติดตาม", logo: "/social/instagram.png" },
-];
 
 function StatGrid({ stats }: { stats: Stat[] }) {
   return (
@@ -318,28 +311,7 @@ export default async function SponsorPage() {
               ถ้าคลิปของ Thankful ช่วยให้คุณเข้าใจ AI มากขึ้น ฝากกดถูกใจ และกดติดตามช่องทางที่คุณใช้ได้เลยครับ
               แค่นี้ก็ช่วยให้คลิปไปถึงคนอื่นได้มากขึ้นแล้ว
             </p>
-            <ul className="mt-5 grid gap-3 sm:grid-cols-2">
-              {FOLLOW.map((f) => (
-                <li key={f.url}>
-                  <a
-                    href={f.url}
-                    target="_blank"
-                    rel="noopener noreferrer me"
-                    className="group flex items-center gap-3 rounded-xl border border-line/15 p-4 transition-colors hover:border-cyan/50"
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={f.logo} alt="" width={40} height={40} loading="lazy" className="h-10 w-10 shrink-0 rounded-lg object-contain" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block font-semibold text-ink group-hover:text-cyan">{f.name}</span>
-                      <span className="block truncate text-xs text-muted">{f.handle}</span>
-                    </span>
-                    <span className="shrink-0 text-sm text-cyan">
-                      {f.action} ↗<span className="sr-only"> (แท็บใหม่)</span>
-                    </span>
-                  </a>
-                </li>
-              ))}
-            </ul>
+            <FollowLinks className="mt-5" />
           </section>
 
           <section id="contact" className="mt-8 scroll-mt-28 rounded-2xl border border-cyan/30 p-6 sm:p-8">

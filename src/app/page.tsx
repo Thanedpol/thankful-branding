@@ -10,6 +10,7 @@ import Footer from "@/components/Footer";
 import JsonLd from "@/components/JsonLd";
 import FaqSection from "@/components/FaqSection";
 import SeriesCompare from "@/components/SeriesCompare";
+import FollowSection from "@/components/FollowSection";
 import { seriesPassage, blogPassage } from "@/lib/passages";
 import {
   personJsonLd,
@@ -101,6 +102,7 @@ export default async function HomePage() {
         <Hero profile={profile} />
         <LatestUpdates series={feeds.series} posts={posts} />
         <YouTubeNetwork series={feeds.series} shared={feeds.shared} />
+        <FollowSection />
         <SeriesCompare series={feeds.series} intro={seriesPassage(feeds.series)} />
         <About profile={profile} whoIs={WHO_IS} />
         <PortfolioSection
