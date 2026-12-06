@@ -51,7 +51,11 @@ const SERVICES = [
     price: 5000,
     per: "งาน",
     spec: ["ครึ่งวัน หรือ เต็มวัน", "คลิปสรุปภาษาไทย"],
-    included: ["เล่า Session, Speaker, บูธ และผลิตภัณฑ์ใหม่", ...SHARED_INCLUDED],
+    included: [
+      "เล่า Session, Speaker, บูธ และผลิตภัณฑ์ใหม่",
+      "ลงช่อง Thankful บน YouTube (TikTok / Instagram ตามที่ตกลงกัน) หรือส่งงานผ่าน Products ของบริษัท",
+      ...SHARED_INCLUDED.slice(1),
+    ],
     excluded: [] as string[],
   },
   {
