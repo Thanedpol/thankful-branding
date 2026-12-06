@@ -112,6 +112,7 @@ const MESSENGER_URL = "https://m.me/Thankhuge2016";
 const FOLLOW = [
   { name: "YouTube", handle: "@Thankful2026", url: YT_SUBSCRIBE_URL, action: "กดติดตาม", short: "YT", color: "#ff0033" },
   { name: "Facebook", handle: "facebook.com/Thankhuge2016", url: "https://www.facebook.com/Thankhuge2016", action: "กดถูกใจ", short: "f", color: "#1877f2" },
+  { name: "Facebook", handle: "Thank Thanedpol", url: "https://www.facebook.com/Lastmemever", action: "กดติดตาม", short: "f", color: "#1877f2" },
   { name: "TikTok", handle: "@thankful63", url: "https://www.tiktok.com/@thankful63", action: "กดติดตาม", short: "TT", color: "#111111" },
   { name: "Instagram", handle: "@newerathank", url: "https://www.instagram.com/newerathank/", action: "กดติดตาม", short: "IG", color: "#d62976" },
 ];
@@ -319,7 +320,7 @@ export default async function SponsorPage() {
             </p>
             <ul className="mt-5 grid gap-3 sm:grid-cols-2">
               {FOLLOW.map((f) => (
-                <li key={f.name}>
+                <li key={f.url}>
                   <a
                     href={f.url}
                     target="_blank"
