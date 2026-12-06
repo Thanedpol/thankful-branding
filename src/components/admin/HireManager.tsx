@@ -91,7 +91,7 @@ export default function HireManager({
           <p className="eyebrow">// Content</p>
           <h1 className="font-display text-3xl font-bold">Hire · ผลงานตัวอย่าง</h1>
           <p className="mt-1 max-w-xl text-sm text-muted">
-            คลิปที่แสดงในส่วน “รับงาน” บนหน้าแรก (4 YouTube + 4 TikTok แรก) และทั้งหมดในหน้า{" "}
+            คลิปตัวอย่างผลงานที่แสดงในหน้า{" "}
             <a href="/work" target="_blank" rel="noopener noreferrer" className="text-cyan hover:underline">
               /work
             </a>

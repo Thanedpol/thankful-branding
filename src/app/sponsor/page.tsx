@@ -21,7 +21,7 @@ export const revalidate = 3600;
 
 const TITLE = "เปิดรับสปอนเซอร์ — Media Kit ของ Thankful (Thank Thanedpol)";
 const DESCRIPTION =
-  "ช่อง Thankful ของ Thank Thanedpol เปิดรับสปอนเซอร์ สรุปงาน Event ที่มีเรื่อง AI เริ่มต้น 5,000 บาท และคลิปสรุปแอปฯ หรือ Platform เริ่มต้น 2,000 บาทต่อคลิป พร้อมตัวเลขผู้ติดตามและยอดวิวจริง";
+  "ช่อง Thankful ของ Thank Thanedpol เปิดรับสปอนเซอร์ สรุปงาน Event ที่มีเรื่อง AI เริ่มต้น 5,000 บาท และคลิปสรุปแอปฯ หรือ Platform ที่มี AI เริ่มต้น 2,000 บาทต่อคลิป พร้อมตัวเลขผู้ติดตามและยอดวิวจริง";
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -45,7 +45,7 @@ const SERVICES = [
   },
   {
     name: "สรุปแอปฯ และ Platform ของแต่ละบริษัท",
-    detail: "เล่าที่มาและความหมายของแอปฯ หรือ Platform นั้น เป็นภาษาไทยที่เข้าใจง่าย",
+    detail: "เล่าที่มาและความหมายของแอปฯ หรือ Platform นั้น เป็นภาษาไทยที่เข้าใจง่าย รับเฉพาะแอปฯ หรือ Platform ที่มี AI เท่านั้น ไม่มี AI ไม่รีวิว",
     price: 2000,
     unit: "บาท / คลิป",
   },

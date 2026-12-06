@@ -13,6 +13,7 @@ const ALL_LINKS = [
   { href: "/#youtube", key: "nav.youtube" },
   { href: "/#about", key: "nav.about" },
   { href: "/#portfolio", key: "nav.portfolio" },
+  { href: "/sponsor", key: "nav.hire" },
   { href: "/blog", key: "nav.blog" },
   { href: "/ai-tools", key: "nav.aiTools" },
   { href: "/shop", key: "nav.shop" },

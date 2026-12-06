@@ -1,5 +1,5 @@
 /**
- * Sample work for the "รับงาน" (available for hire) section and the /work page.
+ * Sample work shown on the /work page (linked from the "รับงาน" page, /sponsor).
  *
  * The list is edited in Admin → Hire and stored in the `hire_works` table
  * (supabase/add-hire-works.sql). DEFAULT_HIRE_ITEMS below is what the site
@@ -179,12 +179,6 @@ export const DEFAULT_HIRE_ITEMS: HireItem[] = [
     linkOnly: true,
   },
 ];
-
-/**
- * Services listed above the clips. Each key has title, detail and price
- * strings in i18n.ts (hire.<key>.title / .detail / .price).
- */
-export const HIRE_SERVICES = ["svc1", "svc2"] as const;
 
 export const HIRE_CONTACT_EMAIL = "thank.2643@gmail.com";
 

@@ -185,13 +185,9 @@ export default async function AboutPage() {
 
           <h2 className="mt-12 font-display text-2xl font-bold text-ink">ร่วมงาน</h2>
           <p className="mt-4 leading-relaxed text-muted">
-            ดูตัวอย่างผลงานได้ที่หัวข้อ{" "}
-            <Link href="/#hire" className="text-cyan hover:underline">
-              รับงาน
-            </Link>{" "}
-            บนหน้าแรก ดูบริการ ราคา และตัวเลขผู้ติดตามได้ที่{" "}
+            ดูบริการ ราคา ตัวเลขผู้ติดตาม และตัวอย่างผลงานได้ที่หน้า{" "}
             <Link href="/sponsor" className="text-cyan hover:underline">
-              Media Kit
+              รับงาน
             </Link>{" "}
             แล้วติดต่อทางอีเมล{" "}
             <a href="mailto:thank.2643@gmail.com" className="text-cyan hover:underline">

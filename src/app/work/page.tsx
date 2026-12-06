@@ -14,8 +14,8 @@ import { isSupabaseConfigured, demoProfile } from "@/lib/demo-data";
 import type { SiteProfile } from "@/lib/types";
 
 /**
- * Every sample clip from the "รับงาน" section, on one page. The list is
- * edited in Admin → Hire (table hire_works); the home page shows the first few.
+ * Every sample clip, on one page, linked from the "รับงาน" page (/sponsor).
+ * The list is edited in Admin → Hire (table hire_works).
  */
 
 export const revalidate = 60;
@@ -80,7 +80,7 @@ export default async function WorkPage() {
             <p className="eyebrow">// ผลงานตัวอย่าง</p>
             <h1 className="font-display text-3xl font-bold md:text-4xl text-gradient">ผลงานทั้งหมด</h1>
             <p className="mt-3 max-w-2xl text-muted">
-              คลิปตัวอย่างจากช่อง Thankful: สรุปงาน Event ที่มีเรื่อง AI และคลิปสรุปแอปฯ หรือ Platform
+              คลิปตัวอย่างจากช่อง Thankful: สรุปงาน Event ที่มีเรื่อง AI และคลิปสรุปแอปฯ หรือ Platform ที่มี AI
               เป็นภาษาไทยที่เข้าใจง่าย สนใจร่วมงาน ดู{" "}
               <Link href="/sponsor" className="text-cyan hover:underline">
                 บริการและราคาเริ่มต้น

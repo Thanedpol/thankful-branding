@@ -5,7 +5,7 @@ import { useT } from "@/components/providers/AppProvider";
 import { tiktokVideoId, type HireItem } from "@/lib/hire";
 
 /**
- * "รับงาน" — sample work, shown just before the featured portfolio.
+ * Sample work cards for the /work page (linked from "รับงาน", /sponsor).
  *
  * Each clip uses TikTok's official embed player (player/v1). Until it has
  * been clicked once that player is only a poster and ignores the postMessage
