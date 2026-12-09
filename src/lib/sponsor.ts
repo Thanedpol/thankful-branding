@@ -10,18 +10,24 @@ export interface Stat {
   note: string;
 }
 
-/** Follower counts read from each public profile. */
-export const AUDIENCE: Stat[] = [
-  { value: "1,092", label: "ผู้ติดตาม TikTok", note: "@thankful63 · ณ 21 พ.ย. 2569" },
-  { value: "333", label: "ผู้ติดตาม Instagram", note: "@newerathank · ณ 21 พ.ย. 2569" },
-  { value: "111", label: "ผู้ติดตาม YouTube", note: "@Thankful2026 · ณ 15 พ.ย. 2569" },
-  { value: "332", label: "วิดีโอบน YouTube", note: "ณ 15 พ.ย. 2569" },
+/**
+ * TikTok and Instagram block automated reads, so these two are dated
+ * snapshots read from the public profiles by hand.
+ */
+export const SOCIAL_SNAPSHOT: Stat[] = [
+  { value: "1,102", label: "ผู้ติดตาม TikTok", note: "@thankful63 · ณ 9 ธ.ค. 2569" },
+  { value: "335", label: "ผู้ติดตาม Instagram", note: "@newerathank · ณ 9 ธ.ค. 2569" },
 ];
 
-/** From the YouTube Studio content export, 1 Aug – 15 Nov 2026. */
-export const YT_PERIOD = "1 ส.ค. – 15 พ.ย. 2569 (YouTube Studio)";
-export const YOUTUBE: Stat[] = [
-  { value: "21,139", label: "ยอดวิว", note: "ในนี้มาจาก Shorts 15,831" },
+/**
+ * YouTube numbers are read live from the channel page (src/lib/youtube-stats.ts).
+ * These are only shown if that read fails.
+ */
+export const YT_SNAPSHOT = { subscribers: "150", videos: "390", views: "34,126", asOf: "9 ธ.ค. 2569" };
+
+/** From the YouTube Studio content export, 1 Aug – 15 Nov 2026 (needs a new export to refresh). */
+export const YT_PERIOD = "1 ส.ค. – 15 พ.ย. 2569";
+export const YOUTUBE_STUDIO: Stat[] = [
   { value: "147,920", label: "ครั้งที่หน้าปกถูกแสดง", note: "Impressions" },
   { value: "158.6", label: "ชั่วโมงที่คนดู", note: "Watch time" },
   { value: "88%", label: "คนดูต่อสูงสุดของ Shorts", note: "Stayed to watch" },

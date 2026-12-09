@@ -7,7 +7,8 @@ import { SITE_URL, PERSON_ID, breadcrumbJsonLd, jsonLdGraph } from "@/lib/seo";
 import { YT_CHANNEL_URL, SERIES } from "@/lib/youtube";
 import FollowLinks from "@/components/FollowLinks";
 import EmailActions from "@/components/EmailActions";
-import { AUDIENCE, YOUTUBE, YT_PERIOD, EVENTS_COVERED, type Stat } from "@/lib/sponsor";
+import { SOCIAL_SNAPSHOT, YT_SNAPSHOT, YOUTUBE_STUDIO, YT_PERIOD, EVENTS_COVERED, type Stat } from "@/lib/sponsor";
+import { getYouTubeChannelStats } from "@/lib/youtube-stats";
 import { createPublicClient } from "@/lib/supabase/public";
 import { isSupabaseConfigured, demoProfile } from "@/lib/demo-data";
 import type { SiteProfile } from "@/lib/types";
@@ -141,7 +142,20 @@ function StatGrid({ stats }: { stats: Stat[] }) {
 }
 
 export default async function SponsorPage() {
-  const profile = await getProfile();
+  const [profile, ytLive] = await Promise.all([getProfile(), getYouTubeChannelStats()]);
+  // Live YouTube numbers when the channel page could be read, else the dated snapshot.
+  const today = new Date().toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Bangkok" });
+  const yt = ytLive ?? YT_SNAPSHOT;
+  const ytNote = ytLive ? `อัปเดตอัตโนมัติ · ${today}` : `ณ ${YT_SNAPSHOT.asOf}`;
+  const audience: Stat[] = [
+    ...SOCIAL_SNAPSHOT,
+    { value: yt.subscribers, label: "ผู้ติดตาม YouTube", note: `@Thankful2026 · ${ytNote}` },
+    { value: yt.videos, label: "วิดีโอบน YouTube", note: ytNote },
+  ];
+  const youtubeStats: Stat[] = [
+    { value: yt.views, label: "ยอดวิวรวมทั้งช่อง", note: ytNote },
+    ...YOUTUBE_STUDIO.map((s) => ({ ...s, note: `${s.note} · ${YT_PERIOD}` })),
+  ];
 
   return (
     <>
@@ -248,11 +262,13 @@ export default async function SponsorPage() {
           </ul>
 
           <h2 className="mt-12 font-display text-2xl font-bold text-ink">ผู้ติดตาม</h2>
-          <StatGrid stats={AUDIENCE} />
+          <StatGrid stats={audience} />
 
           <h2 className="mt-12 font-display text-2xl font-bold text-ink">ผลงานบน YouTube</h2>
-          <p className="mt-1 font-mono text-xs text-muted">{YT_PERIOD}</p>
-          <StatGrid stats={YOUTUBE} />
+          <p className="mt-1 font-mono text-xs text-muted">
+            ยอดวิวรวมอัปเดตอัตโนมัติ · ตัวเลขอื่นจาก YouTube Studio {YT_PERIOD}
+          </p>
+          <StatGrid stats={youtubeStats} />
 
           <h2 className="mt-12 font-display text-2xl font-bold text-ink">บริการและราคาเริ่มต้น</h2>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
