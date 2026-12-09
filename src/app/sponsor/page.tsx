@@ -24,6 +24,20 @@ const TITLE = "เปิดรับสปอนเซอร์ — Media Kit �
 const DESCRIPTION =
   "ช่อง Thankful ของ Thank Thanedpol เปิดรับสปอนเซอร์ สรุปงาน Event ที่มีเรื่อง AI เริ่มต้น 5,000 บาท และคลิปสรุปแอปฯ หรือ Platform ที่มี AI เริ่มต้น 2,000 บาทต่อคลิป พร้อมตัวเลขผู้ติดตามและยอดวิวจริง";
 
+// Win-win framing: what a sponsor can offer, and what they get back.
+const WIN_GIVE: [string, string][] = [
+  ["เชิญเข้างาน", "บัตรเข้างานหรือ Press pass ให้ไปสรุปงานของคุณจากในงานจริง"],
+  ["ค่าผลิตคอนเทนต์", "ตามราคาเริ่มต้นด้านล่าง ปรับตามขนาดงานได้"],
+  ["เดินทางและที่พัก", "สำหรับงานต่างจังหวัดหรือต่างประเทศ"],
+  ["ผลิตภัณฑ์หรือเครดิต", "ให้ลองแอปฯ หรือ Platform AI ตัวเต็ม เพื่อรีวิวตามที่ใช้จริง"],
+];
+const WIN_GET: [string, string][] = [
+  ["คลิปไปถึงคนที่สนใจ AI", "ลงช่อง YouTube (TikTok / Instagram ตามที่ตกลงกัน) เป็นภาษาไทย"],
+  ["คนที่ไม่ได้ไปงานก็รู้จักงานคุณ", "เล่า Session, Speaker, บูธ และผลิตภัณฑ์ใหม่ให้คนที่ไม่ได้ไปเข้าใจ"],
+  ["ป้ายสปอนเซอร์ชัดเจน", "บอกคนดูตรงๆ ว่าได้รับการสนับสนุน ทั้งในคลิปและคำอธิบาย"],
+  ["เสียงสะท้อนตามจริง", "ได้มุมมองจากคนที่ลองใช้จริง รวมข้อจำกัด เอาไปปรับสินค้าต่อได้"],
+];
+
 export const metadata: Metadata = {
   title: TITLE,
   description: DESCRIPTION,
@@ -171,7 +185,8 @@ export default async function SponsorPage() {
           <p className="mt-8 text-lg leading-relaxed text-ink/90">
             ผมแต้ง (Thank Thanedpol) จากช่อง Thankful เล่าข่าว AI และธุรกิจเป็นภาษาไทยบน YouTube และ TikTok
             ให้คนที่สนใจ AI เข้าใจเรื่องใหม่ได้เร็ว และเอาไปใช้ได้จริง ถ้าคุณมีงาน Event แอปฯ หรือ Platform
-            ที่อยากให้คนกลุ่มนี้รู้จัก มาร่วมงานกันครับ
+            ที่อยากให้คนกลุ่มนี้รู้จัก มาร่วมงานกันครับ เป้าหมายคือให้ได้ประโยชน์ทั้งสองฝ่าย
+            คุณได้คนที่ใช่รู้จักงานของคุณ ส่วนผมได้ออกไปทำคอนเทนต์จากงานจริงต่อไป
           </p>
           <p lang="en" className="mt-4 leading-relaxed text-muted">
             Thai-language AI and business news creator. Sponsored event recaps and app or platform explainers for a
@@ -185,6 +200,42 @@ export default async function SponsorPage() {
               ดูตัวอย่างผลงาน
             </Link>
           </div>
+
+          <h2 className="mt-14 font-display text-2xl font-bold text-ink">ร่วมงานกันแบบ Win-Win</h2>
+          <p className="mt-2 text-sm leading-relaxed text-muted">
+            สปอนเซอร์ช่วยให้ผมไปงานและทำคอนเทนต์ได้ ส่วนผมทำให้งานหรือแอปฯ ของคุณไปถึงคนที่สนใจจริง
+          </p>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <section aria-labelledby="win-give" className="rounded-xl border border-line/10 p-5">
+              <h3 id="win-give" className="font-display text-base font-bold text-ink">
+                สปอนเซอร์ช่วยได้
+              </h3>
+              <ul className="mt-3 space-y-3">
+                {WIN_GIVE.map(([h, p]) => (
+                  <li key={h}>
+                    <p className="text-sm font-semibold text-ink">{h}</p>
+                    <p className="text-sm leading-relaxed text-muted">{p}</p>
+                  </li>
+                ))}
+              </ul>
+            </section>
+            <section aria-labelledby="win-get" className="rounded-xl border border-cyan/30 p-5">
+              <h3 id="win-get" className="font-display text-base font-bold text-ink">
+                สปอนเซอร์ได้กลับไป
+              </h3>
+              <ul className="mt-3 space-y-3">
+                {WIN_GET.map(([h, p]) => (
+                  <li key={h}>
+                    <p className="text-sm font-semibold text-ink">{h}</p>
+                    <p className="text-sm leading-relaxed text-muted">{p}</p>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          </div>
+          <p className="mt-4 text-sm leading-relaxed text-muted">
+            ไม่จำเป็นต้องเป็นเงินอย่างเดียว แลกเปลี่ยนเป็นบัตรเข้างาน เครดิต หรือค่าเดินทางก็คุยกันได้ ขึ้นกับว่างานนั้นตรงกับคนดูช่องหรือไม่
+          </p>
 
           <h2 className="mt-14 font-display text-2xl font-bold text-ink">ทำไมต้อง Thankful</h2>
           <ul className="mt-4 grid gap-3 sm:grid-cols-3">
