@@ -1,7 +1,7 @@
 /**
  * "Insightist" — Thank's main role: Content Creator on the technology & AI news
  * desk of Insightist AI Transformation Thailand. A portfolio collection: the
- * homepage card links to /portfolio/insightist, which lists the 23 events he
+ * homepage card links to /portfolio/insightist, which lists the 50+ events he
  * covered on-site (2025–2026), grouped by theme, each with its Facebook post.
  */
 import type { CollectionEventMetrics } from "@/lib/types";
@@ -35,7 +35,7 @@ export const insightist = {
   tagline:
     "Content Creator — ทีมข่าวเทคโนโลยีและ AI ของ Insightist AI Transformation Thailand",
   intro:
-    "ผลิตคอนเทนต์ข่าวเทคโนโลยีและ AI ครบวงจร ตั้งแต่ดึงข้อมูล สรุป ตั้ง Headline จนถึงเผยแพร่ และลงพื้นที่ทำข่าวงานสัมมนา/นิทรรศการชั้นนำของไทยกว่า 23 งาน (2025–2026)",
+    "ผลิตคอนเทนต์ข่าวเทคโนโลยีและ AI ครบวงจร ตั้งแต่ดึงข้อมูล สรุป ตั้ง Headline จนถึงเผยแพร่ และลงพื้นที่ทำข่าวงานสัมมนา/นิทรรศการชั้นนำของไทย 50 กว่างาน (2025–2026)",
   tags: ["AI News", "Journalism", "On-site Reporting", "Facebook"],
   groups: [
     {
