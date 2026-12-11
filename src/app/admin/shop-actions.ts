@@ -132,6 +132,13 @@ export async function saveShopProduct(formData: FormData): Promise<{ error?: str
   // real value there (sold out), so the two can't be collapsed.
   const stockRaw = String(formData.get("stock") ?? "").trim();
   const stock = stockRaw === "" ? null : Math.max(0, Math.trunc(Number(stockRaw) || 0));
+  // An existing product's stock is written only when the admin edited the
+  // field. Otherwise a sale made while the editor was open (the webhook
+  // decrements stock) would be undone by saving the stale number.
+  const stockUnchanged =
+    !!id &&
+    formData.get("stock_known") === "1" &&
+    stockRaw === String(formData.get("stock_loaded") ?? "").trim();
 
   const row = {
     slug,
@@ -151,7 +158,7 @@ export async function saveShopProduct(formData: FormData): Promise<{ error?: str
     file_path: kind === "digital" ? text(formData.get("file_path")) : null,
     external_url: text(formData.get("external_url")),
     badge: text(formData.get("badge")),
-    stock,
+    ...(stockUnchanged ? {} : { stock }),
     delivery_note: text(formData.get("delivery_note")),
     status,
     featured: formData.get("featured") === "on",

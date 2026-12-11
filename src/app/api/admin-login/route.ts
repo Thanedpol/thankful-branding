@@ -1,5 +1,14 @@
 import { NextResponse } from "next/server";
-import { ADMIN_COOKIE } from "@/lib/admin-auth";
+import {
+  ADMIN_COOKIE,
+  ADMIN_SESSION_SECONDS,
+  createAdminToken,
+  passcodeMatches,
+} from "@/lib/admin-session";
+import { clearRateLimit, clientIp, rateLimited } from "@/lib/rate-limit";
+
+const MAX_FAILURES = 5;
+const WINDOW_MS = 15 * 60 * 1000; // 15 minutes
 
 export async function POST(request: Request) {
   const expected = process.env.ADMIN_PASSCODE;
@@ -10,6 +19,15 @@ export async function POST(request: Request) {
     );
   }
 
+  // Brute-force brake: a few tries per IP, then a 15-minute wait.
+  const key = `admin-login:${clientIp(request)}`;
+  if (rateLimited(key, MAX_FAILURES, WINDOW_MS)) {
+    return NextResponse.json(
+      { error: "ลองผิดหลายครั้งเกินไป — กรุณารอ 15 นาทีแล้วลองใหม่" },
+      { status: 429 }
+    );
+  }
+
   let passcode = "";
   try {
     passcode = String((await request.json()).passcode ?? "");
@@ -17,17 +35,20 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid request." }, { status: 400 });
   }
 
-  if (passcode !== expected) {
+  if (!(await passcodeMatches(passcode, expected))) {
+    // A short pause makes each guess cost more, on top of the per-IP limit.
+    await new Promise((r) => setTimeout(r, 700));
     return NextResponse.json({ error: "Incorrect passcode." }, { status: 401 });
   }
 
+  clearRateLimit(key);
   const res = NextResponse.json({ ok: true });
-  res.cookies.set(ADMIN_COOKIE, expected, {
+  res.cookies.set(ADMIN_COOKIE, await createAdminToken(expected), {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
     path: "/",
-    maxAge: 60 * 60 * 24 * 7, // 7 days
+    maxAge: ADMIN_SESSION_SECONDS,
   });
   return res;
 }

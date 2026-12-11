@@ -49,6 +49,14 @@ export default function ContactForm() {
 
         <Reveal delay={120}>
           <form onSubmit={handleSubmit} className="glass space-y-4 p-6 md:p-8">
+            {/* Honeypot: invisible to people, filled by bots; /api/contact drops it. */}
+            <input
+              name="website"
+              tabIndex={-1}
+              autoComplete="off"
+              aria-hidden="true"
+              className="absolute -left-[9999px] h-0 w-0 opacity-0"
+            />
             <div className="grid gap-4 sm:grid-cols-2">
               <input name="sender_name" required placeholder="Name" className={field} />
               <input

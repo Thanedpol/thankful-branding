@@ -7,6 +7,14 @@ import type { ShopProduct } from "@/lib/types";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+/**
+ * How long a started checkout holds its units. Stock used to be checked only
+ * here, so two buyers could both open Stripe for the last unit and both pay.
+ * Now units in other buyers' unexpired checkouts count as taken, and the
+ * Stripe session expires when the hold does (Stripe's minimum is 30 minutes).
+ */
+const HOLD_MINUTES = 31;
+
 function fail(message: string, status: number) {
   return NextResponse.json({ error: message }, { status });
 }
@@ -57,7 +65,33 @@ export async function POST(request: Request) {
   let quantity = Math.floor(Number(payload.quantity ?? 1));
   if (!Number.isFinite(quantity) || quantity < 1) quantity = 1;
   quantity = Math.min(quantity, 99);
-  if (product.stock !== null) quantity = Math.min(quantity, product.stock);
+  if (product.stock !== null) {
+    // Units held by OTHER buyers' open checkouts. The buyer's own earlier
+    // attempts are left out, so pressing Back on Stripe and trying again
+    // doesn't lock them out of the last unit.
+    const { data: held, error: heldError } = await admin
+      .from("shop_orders")
+      .select("quantity")
+      .eq("product_id", product.id)
+      .eq("status", "pending")
+      .neq("buyer_email", buyerEmail)
+      .gte("created_at", new Date(Date.now() - HOLD_MINUTES * 60_000).toISOString());
+    // On a lookup error, sell from plain stock rather than block every sale;
+    // the webhook flags an oversell for the admin if it ever happens.
+    if (heldError) console.error("[shop/checkout] hold lookup failed", heldError);
+    const reserved = (held ?? []).reduce(
+      (n, r) => n + ((r as { quantity: number }).quantity || 0),
+      0
+    );
+    const available = product.stock - reserved;
+    if (available <= 0) {
+      return fail(
+        "ชิ้นที่เหลือกำลังมีผู้ซื้อคนอื่นชำระเงินอยู่ — ถ้าเขาไม่ชำระภายใน 30 นาที สินค้าจะกลับมาให้สั่งซื้อได้อีกครั้ง",
+        409
+      );
+    }
+    quantity = Math.min(quantity, available);
+  }
   if (isSubscription) quantity = 1;
 
   const amountTotal = product.price * quantity;
@@ -117,6 +151,10 @@ export async function POST(request: Request) {
           },
         },
       ],
+      // Ends with the stock hold above, so an expired hold can't still be paid.
+      ...(product.stock !== null
+        ? { expires_at: Math.floor(Date.now() / 1000) + HOLD_MINUTES * 60 }
+        : {}),
       success_url: `${siteOrigin()}/shop/success?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${siteOrigin()}/shop/${product.slug}?canceled=1`,
     });

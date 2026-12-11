@@ -516,6 +516,11 @@ function Editor({ item, onClose }: { item: ShopProduct | null; onClose: () => vo
                 placeholder="∞"
                 className={field}
               />
+              {/* What the field showed when the editor opened. The server only
+                  writes stock if the admin changed it, so sales recorded while
+                  this editor was open are not overwritten. */}
+              <input type="hidden" name="stock_loaded" value={item ? String(item.stock ?? "") : ""} />
+              {item && <input type="hidden" name="stock_known" value="1" />}
             </Label>
             <Label l="ลำดับการแสดง">
               <input

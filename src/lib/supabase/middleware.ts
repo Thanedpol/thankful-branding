@@ -1,10 +1,9 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { isSupabaseConfigured } from "@/lib/demo-data";
-
-// Inlined (not imported from admin-auth) so middleware stays edge-safe —
-// admin-auth imports next/headers, which isn't allowed in middleware.
-const ADMIN_COOKIE = "admin_session";
+// From admin-session (Web Crypto only), not admin-auth: admin-auth imports
+// next/headers, which isn't allowed in middleware.
+import { ADMIN_COOKIE, verifyAdminToken } from "@/lib/admin-session";
 
 /**
  * Two concerns:
@@ -18,9 +17,11 @@ export async function updateSession(request: NextRequest) {
 
   // 1. Admin passcode gate.
   if (path.startsWith("/admin") && path !== "/admin/login") {
-    const expected = process.env.ADMIN_PASSCODE;
-    const cookie = request.cookies.get(ADMIN_COOKIE)?.value;
-    if (!expected || cookie !== expected) {
+    const ok = await verifyAdminToken(
+      request.cookies.get(ADMIN_COOKIE)?.value,
+      process.env.ADMIN_PASSCODE
+    );
+    if (!ok) {
       const url = request.nextUrl.clone();
       url.pathname = "/admin/login";
       url.searchParams.set("redirect", path);

@@ -85,7 +85,11 @@ async function handleCheckout(admin: Admin, session: Stripe.Checkout.Session) {
     console.error("[shop/webhook] no order for session", session.id);
     return;
   }
-  if (order.status !== "pending") return; // already handled — Stripe retried
+  // "cancelled" still accepts a payment: the admin may cancel a stale pending
+  // order while the buyer's PromptPay / bank payment is still on its way.
+  // Returning here used to take the money with no order, no file and no email.
+  if (order.status !== "pending" && order.status !== "cancelled") return; // already handled — Stripe retried
+  const wasCancelled = order.status === "cancelled";
 
   const isDigital = order.product_kind === "digital";
   const token = isDigital ? crypto.randomUUID() : null;
@@ -93,11 +97,19 @@ async function handleCheckout(admin: Admin, session: Stripe.Checkout.Session) {
     ? new Date(Date.now() + DOWNLOAD_WINDOW_DAYS * 86_400_000).toISOString()
     : null;
 
-  // Filtering on 'pending' is what makes this idempotent: a concurrent retry
-  // updates zero rows and therefore never mints a second download token.
+  // Filtering on the status read above is what makes this idempotent: a
+  // concurrent retry updates zero rows and never mints a second download token.
   const { data: updated, error: payError } = await admin
     .from("shop_orders")
     .update({
+      ...(wasCancelled
+        ? {
+            admin_note: flagNote(
+              order.admin_note,
+              "ลูกค้าชำระเงินหลังจากออเดอร์ถูกยกเลิก — ระบบบันทึกเป็นชำระแล้วและส่งของให้อัตโนมัติ ตรวจสอบว่าจะส่งมอบต่อหรือคืนเงิน"
+            ),
+          }
+        : {}),
       status: "paid",
       paid_at: new Date().toISOString(),
       stripe_session_id: session.id,
@@ -108,15 +120,40 @@ async function handleCheckout(admin: Admin, session: Stripe.Checkout.Session) {
       updated_at: new Date().toISOString(),
     })
     .eq("id", order.id)
-    .eq("status", "pending")
+    .eq("status", order.status)
     .select("*")
     .maybeSingle<ShopOrder>();
 
   if (payError) throw payError;
   if (!updated) return;
+  if (wasCancelled)
+    console.warn("[shop/webhook] payment arrived for cancelled order", updated.order_no);
 
-  const product = await bumpProductCounters(admin, updated.product_id, updated.quantity);
+  const { product, oversold } = await bumpProductCounters(
+    admin,
+    updated.product_id,
+    updated.quantity
+  );
+  if (oversold) {
+    // Two buyers paid for the last unit(s). The money is taken either way, so
+    // record it and make sure the admin sees it rather than failing silently.
+    console.warn("[shop/webhook] oversold", updated.order_no);
+    await admin
+      .from("shop_orders")
+      .update({
+        admin_note: flagNote(
+          updated.admin_note,
+          "สต็อกไม่พอตอนชำระเงิน (มีผู้ซื้อหลายคนจ่ายพร้อมกัน) — ติดต่อลูกค้าเพื่อส่งมอบหรือคืนเงิน"
+        ),
+      })
+      .eq("id", updated.id);
+  }
   await notify(updated, product);
+}
+
+/** Prepend a ⚠ line to the admin note, keeping whatever was written before. */
+function flagNote(existing: string | null | undefined, msg: string): string {
+  return existing ? `⚠ ${msg}\n${existing}` : `⚠ ${msg}`;
 }
 
 /** Subscription renewals arrive as their own invoice — record them as fresh
@@ -184,19 +221,42 @@ interface LegacyInvoice {
   subscription?: string | { id: string } | null;
 }
 
-async function bumpProductCounters(admin: Admin, productId: string | null, quantity: number) {
-  const product = await loadProduct(admin, productId);
-  if (!product) return null;
+/**
+ * Add the sale to sold_count and take it off stock without losing a
+ * concurrent sale. A plain read-then-write let two simultaneous payments both
+ * read stock=5 and both write 4. Each write is now conditional on sold_count
+ * still being the value just read (compare-and-swap); if another sale got in
+ * first, re-read and try again. No SQL function or migration needed.
+ */
+async function bumpProductCounters(
+  admin: Admin,
+  productId: string | null,
+  quantity: number
+): Promise<{ product: ShopProduct | null; oversold: boolean }> {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const product = await loadProduct(admin, productId);
+    if (!product) return { product: null, oversold: false };
 
-  await admin
-    .from("shop_products")
-    .update({
-      sold_count: product.sold_count + quantity,
-      ...(product.stock !== null ? { stock: Math.max(0, product.stock - quantity) } : {}),
-    })
-    .eq("id", product.id);
-
-  return product;
+    const oversold = product.stock !== null && product.stock < quantity;
+    const { data, error } = await admin
+      .from("shop_products")
+      .update({
+        sold_count: product.sold_count + quantity,
+        ...(product.stock !== null ? { stock: Math.max(0, product.stock - quantity) } : {}),
+      })
+      .eq("id", product.id)
+      .eq("sold_count", product.sold_count)
+      .select("id");
+    if (error) {
+      // The payment is already recorded; a counter failure must not make
+      // Stripe retry the whole event, so log it for the admin instead.
+      console.error("[shop/webhook] counter update failed", error);
+      return { product, oversold };
+    }
+    if (data && data.length > 0) return { product, oversold };
+  }
+  console.error("[shop/webhook] counter update kept colliding", productId);
+  return { product: await loadProduct(admin, productId), oversold: false };
 }
 
 async function loadProduct(admin: Admin, productId: string | null) {

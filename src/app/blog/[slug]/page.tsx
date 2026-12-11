@@ -207,9 +207,10 @@ export default async function BlogDetail({
     notFound();
   }
 
-  // No auth.getUser() here: middleware already refreshes the session on every
-  // /blog request, and the query below carries the visitor's token. Calling it
-  // again only added an Auth round trip to every logged-in member's view.
+  // No auth.getUser() here: it only verified the user with an extra Auth round
+  // trip and its result was never used. The query below already carries the
+  // visitor's token (supabase-js refreshes an expired one from the cookie's
+  // refresh token on its own), so RLS sees the same member either way.
   const supabase = await createClient();
 
   // RLS returns the full row only if the post is public OR the user is logged in.
