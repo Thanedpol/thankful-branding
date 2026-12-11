@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { billingLabel, billingSuffix, discountPercent, formatPrice } from "@/lib/shop";
 import type { ShopProduct } from "@/lib/types";
 
@@ -15,6 +15,17 @@ export default function BuyPanel({ product }: { product: ShopProduct }) {
   const [quantity, setQuantity] = useState(1);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // The button stays disabled while the browser leaves for Stripe. Pressing Back
+  // can restore this page from the back/forward cache with that state frozen,
+  // leaving "กำลังไปหน้าชำระเงิน…" stuck; re-enable it when that happens.
+  useEffect(() => {
+    const onShow = (e: PageTransitionEvent) => {
+      if (e.persisted) setLoading(false);
+    };
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, []);
 
   const qty = isSubscription ? 1 : quantity;
   const total = product.price * qty;

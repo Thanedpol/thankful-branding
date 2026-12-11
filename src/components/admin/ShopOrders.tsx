@@ -288,8 +288,9 @@ function OrderDetail({ o }: { o: ShopOrder }) {
 
         <form action={updateOrderStatus} className="space-y-2">
           <input type="hidden" name="id" value={o.id} />
-          {/* Keeps the current status — this form only edits the note. */}
-          <input type="hidden" name="status" value={o.status} />
+          {/* No status field on purpose: the server keeps whatever the status is
+              NOW. Sending the one shown at page load would undo a payment the
+              webhook recorded while this page sat open. */}
           <textarea
             name="admin_note"
             rows={2}

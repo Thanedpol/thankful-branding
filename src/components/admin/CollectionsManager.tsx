@@ -12,6 +12,7 @@ import { slugify } from "@/lib/slugify";
 import { hasContent } from "@/lib/portfolio-sessions";
 import { compressImage } from "@/lib/compress-image";
 import { useScrollJumpGuard } from "./use-scroll-jump-guard";
+import { useDirtyGuard } from "./use-dirty-guard";
 import type { PortfolioCollection, CollectionEventMetrics } from "@/lib/types";
 
 type PortfolioLink = { id: string; title: string; project_url: string | null };
@@ -81,7 +82,13 @@ const numOrUndef = (s: string): number | undefined => {
 };
 
 type Story = { _k: string; title?: string; detail: string; youtubeUrl: string };
-type Sess = { _k: string; title?: string; image?: string; body?: string; url?: string; hidden?: boolean; _stripped?: boolean };
+type Sess = {
+  _k: string; title?: string; image?: string; body?: string; url?: string; hidden?: boolean; _stripped?: boolean;
+  /** Its index in the STORED event's sessions. With the event's _origGroup /
+   *  _origOrder it tells the server exactly which stored body an untouched
+   *  (stripped) session stands for, however the editor reordered things. */
+  _origIndex?: number;
+};
 type Ev = {
   _k: string; title: string; url: string; image?: string; body?: string; slug?: string;
   metrics?: CollectionEventMetrics; hidden?: boolean; _stripped?: boolean; sessions: Sess[];
@@ -108,7 +115,7 @@ function toGroupsState(dataGroups: PortfolioCollection["data"]["groups"]): Grp[]
         : hasContent(e.body)
         ? [{ title: "", body: e.body }]
         : []
-      ).map((s) => ({ ...s, _k: key() }));
+      ).map((s, si) => ({ ...s, _k: key(), _origIndex: si }));
       return {
         ...e,
         _k: key(),
@@ -329,17 +336,29 @@ function Editor({
                 ...e
               }) => {
                 const cleaned = sessions
-                  .map(({ _k: _sk, ...s }) => {
+                  .map(({ _k: _sk, _origIndex, _stripped, ...s }): Omit<Sess, "_k" | "_origIndex"> & { _src?: string } => {
+                    // Where this session's stored body lives. Sent with every
+                    // stripped session so the server restores the right body even
+                    // after sessions were moved or deleted (never by position).
+                    const src =
+                      _og !== undefined && _oo !== undefined && _origIndex !== undefined
+                        ? `${_og}|${_oo}|${_origIndex}`
+                        : undefined;
                     // Untouched session in a hydrated large collection → send it
                     // stripped so the payload stays tiny; the server restores its
                     // stored body. Edited/new sessions are sent with their body.
                     if (wasStripped) {
                       const orig = origBody.current.get(_sk);
-                      if (orig !== undefined && (s.body ?? "") === orig) {
-                        return { ...s, body: "", _stripped: true };
+                      if (orig !== undefined) {
+                        // Loaded: stripped only while unchanged. An edit — even
+                        // clearing the body on purpose — is sent as typed.
+                        return (s.body ?? "") === orig
+                          ? { ...s, body: "", _stripped: true, _src: src }
+                          : s;
                       }
                     }
-                    return s;
+                    // Never opened: still stripped from the server, body unseen.
+                    return _stripped ? { ...s, _stripped: true, _src: src } : s;
                   })
                   .filter(
                     (s) =>
@@ -357,10 +376,22 @@ function Editor({
           },
   };
 
+  // Field edits (titles, bodies, selects) are caught by the form's input
+  // events. Structural edits — adding, moving, deleting, hiding items — are
+  // button clicks, so also compare the structure against how it loaded.
+  // Rich-text content is left out of that comparison: the editors normalise
+  // HTML when they mount, which would flag an untouched collection as edited.
+  const structure = JSON.stringify({ slug, kind, linkId, data: payload.data }, (k, v) =>
+    k === "body" || k === "detail" || k === "_stripped" || k === "_src" ? undefined : v
+  );
+  const initialStructure = useRef(structure);
+  const { guardClose, formProps } = useDirtyGuard(structure !== initialStructure.current);
+
   return (
     <div ref={scrollRef} className="fixed inset-0 z-[90] flex items-start justify-center overflow-y-auto p-4 sm:p-8">
-      <div className="absolute inset-0 bg-space" onClick={onClose} />
+      <div className="absolute inset-0 bg-space" onClick={guardClose(onClose)} />
       <form
+        {...formProps}
         action={async (fd) => {
           setSaving(true);
           setSaveError(null);
@@ -396,6 +427,7 @@ function Editor({
         <input type="hidden" name="payload" value={JSON.stringify(payload)} />
         <input type="hidden" name="link_portfolio_id" value={linkId} />
         <input type="hidden" name="base_updated_at" value={baseUpdatedAt} />
+        {isNew && <input type="hidden" name="is_new" value="1" />}
 
         {isNew && (
           <div className="grid grid-cols-2 gap-4">
@@ -482,7 +514,7 @@ function Editor({
           <button type="submit" disabled={saving} className="btn-neon flex-1 disabled:opacity-60">
             {saving ? "กำลังบันทึก…" : "Save"}
           </button>
-          <button type="button" onClick={onClose} disabled={saving} className="btn-ghost disabled:opacity-60">
+          <button type="button" onClick={guardClose(onClose)} disabled={saving} className="btn-ghost disabled:opacity-60">
             Cancel
           </button>
           {!isNew && !DEFAULT_SLUGS.includes(slug) && (
@@ -492,8 +524,22 @@ function Editor({
                 if (!window.confirm(`ลบ collection "${collection.title}" ?`)) return;
                 const fd = new FormData();
                 fd.set("slug", collection.slug);
-                await deletePortfolioCollection(fd);
-                onClose();
+                setSaveError(null);
+                try {
+                  const res = await deletePortfolioCollection(fd);
+                  if (res?.error) {
+                    setSaveError(res.error);
+                    return;
+                  }
+                  onClose();
+                } catch (err) {
+                  const msg = err instanceof Error ? err.message : "";
+                  setSaveError(
+                    isStaleAction(msg)
+                      ? STALE_ACTION_MSG
+                      : "ลบไม่สำเร็จ — กรุณาลองอีกครั้ง" + (msg ? ` (${msg})` : "")
+                  );
+                }
               }}
               className="font-mono text-xs uppercase tracking-wider text-red-400/70 hover:text-red-400"
             >

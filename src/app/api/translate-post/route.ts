@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createHash } from "crypto";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
+import { BLOG_PREVIEWS_TAG } from "@/lib/blog-cache";
 import { isAdminAuthed } from "@/lib/admin-auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/lib/demo-data";
@@ -86,6 +87,7 @@ export async function POST(request: Request) {
     // Refresh the public pages so the new translations are served.
     revalidatePath("/");
     revalidatePath("/blog");
+    revalidateTag(BLOG_PREVIEWS_TAG); // previews carry the translated titles
     revalidatePath(`/blog/${(post as { slug?: string }).slug ?? ""}`);
 
     return NextResponse.json({ ok: true, translated: true });

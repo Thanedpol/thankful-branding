@@ -384,8 +384,11 @@ export default function RichTextEditor({ name, defaultValue = "", onChange }: Pr
       setErr(
         "อ่านไฟล์ HTML ไม่สำเร็จ" + (e instanceof Error ? ` (${e.message})` : "")
       );
+    } finally {
+      // In `finally`: the empty-file branch returns early, and before this the
+      // image / gallery / import buttons stayed disabled until a remount.
+      setUploading(false);
     }
-    setUploading(false);
   }
 
   // Heal legacy "two paragraphs merged into one node via <br><br>" content so

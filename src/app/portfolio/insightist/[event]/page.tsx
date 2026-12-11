@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { safeDecode } from "@/lib/slugify";
 import EventDetailView, {
   type EventItem,
 } from "@/components/portfolio/EventDetailView";
@@ -32,7 +33,7 @@ export async function generateMetadata({
   params: Promise<{ event: string }>;
 }): Promise<Metadata> {
   const { event } = await params;
-  const item = await findEvent(decodeURIComponent(event));
+  const item = await findEvent(safeDecode(event));
   if (!item) return { title: "ไม่พบเนื้อหา — Thank Thanedpol" };
   return {
     title: `${item.title} — Insightist | Thank Thanedpol`,
@@ -46,7 +47,7 @@ export default async function InsightistEventPage({
   params: Promise<{ event: string }>;
 }) {
   const { event } = await params;
-  const item = await findEvent(decodeURIComponent(event));
+  const item = await findEvent(safeDecode(event));
   if (!item) notFound();
   const path = `/portfolio/insightist/${item.slug}`;
   return (

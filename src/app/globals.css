@@ -28,7 +28,7 @@
   --gold-a: #ffd77a;
   --gold-b: #f5b941;
   --gold-c: #ffcf6b;
-  --plate-bg: rgba(4, 8, 20, 0.7);
+  --plate-bg: rgba(4, 8, 20, 0.82);
   --plate-border: rgba(140, 180, 255, 0.12);
   --hero-plate: radial-gradient(ellipse 52% 48% at 46% 50%, rgba(3, 6, 15, 0.78) 0%, rgba(3, 6, 15, 0.55) 55%, transparent 100%);
   --horizon-bg: radial-gradient(ellipse 50% 50% at 50% 50%, #071027 0%, #050b1c 60%, #03060f 100%);
@@ -59,7 +59,7 @@
   --gold-a: #92400e;
   --gold-b: #8a4500;
   --gold-c: #7a3d00;
-  --plate-bg: rgba(255, 255, 255, 0.78);
+  --plate-bg: rgba(255, 255, 255, 0.86);
   --plate-border: rgba(15, 23, 42, 0.08);
   --hero-plate: radial-gradient(ellipse 52% 48% at 46% 50%, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0.45) 55%, transparent 100%);
   --horizon-bg: radial-gradient(ellipse 50% 50% at 50% 50%, #ffffff 0%, #f4f8fd 60%, #e8f1fb 100%);
@@ -658,7 +658,19 @@ body {
    purpose, so these win over the component-layer theme rules. */
 
 /* Cards keep a solid surface: portfolio and blog cards read as panels, not as
-   windows onto the sky behind them. */
+   windows onto the sky behind them.
+
+   No backdrop blur anywhere over the sky. The starfield behind is a canvas that
+   redraws every frame, so every blurred card, button and plate on screen had to
+   be re-blurred every frame — the main cause of choppy scrolling on /blog and
+   /portfolio (worst on phones). At 80–90% opacity the blur was barely visible. */
+.space-scope .glass,
+.space-scope .btn-neon,
+.space-scope .btn-ghost,
+.space-scope .space-plate {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
 [data-theme="dark"] .space-scope .glass {
   background: rgba(8, 12, 26, 0.9);
   border-color: rgba(140, 180, 255, 0.14);
@@ -673,15 +685,11 @@ body {
 [data-theme="dark"] .space-scope .btn-neon {
   color: rgb(var(--accent));
   background: rgba(3, 26, 36, 0.85);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
 }
 [data-theme="dark"] .space-scope .btn-ghost {
   color: rgba(255, 255, 255, 0.88);
   background: rgba(6, 10, 22, 0.8);
   border-color: rgba(255, 255, 255, 0.24);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
 }
 [data-theme="dark"] .space-scope .btn-ghost:hover {
   color: #fff;
@@ -690,8 +698,6 @@ body {
 [data-theme="light"] .space-scope .btn-neon,
 [data-theme="light"] .space-scope .btn-ghost {
   background: rgba(255, 255, 255, 0.85);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
 }
 [data-theme="dark"] .space-scope .tag {
   color: rgb(var(--accent));
@@ -703,8 +709,6 @@ body {
   padding: 1.5rem 1.75rem;
   background: var(--plate-bg);
   border: 1px solid var(--plate-border);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
 }
 
 /* Text colours that must change with the sky behind them. */

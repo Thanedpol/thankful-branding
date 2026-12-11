@@ -32,6 +32,12 @@ async function assertAdmin() {
   return createAdminClient();
 }
 
+/** Bare `<form action>` callers read no result: throw so a failed write reaches
+ *  the admin error boundary instead of looking like it worked. */
+function failIf(error: { message: string } | null, what: string) {
+  if (error) throw new Error(`${what}: ${error.message}`);
+}
+
 type Admin = ReturnType<typeof createAdminClient>;
 
 /**
@@ -99,8 +105,14 @@ function refreshShop(slug?: string | null) {
 }
 
 // ─── Products ───────────────────────────────────────────────────────────────
-export async function saveShopProduct(formData: FormData) {
-  const supabase = await assertAdmin();
+export async function saveShopProduct(formData: FormData): Promise<{ error?: string }> {
+  // Returned, not thrown: production hides a thrown message from the editor.
+  if (!(await isAdminAuthed()))
+    return {
+      error:
+        "เซสชันแอดมินหมดอายุ — ยังไม่ได้บันทึก เปิดแท็บใหม่ไปที่ /admin/login เข้าสู่ระบบ แล้วกลับมากดบันทึกอีกครั้ง",
+    };
+  const supabase = createAdminClient();
   const id = (formData.get("id") as string | null) || null;
 
   const title = String(formData.get("title") ?? "").trim();
@@ -147,11 +159,14 @@ export async function saveShopProduct(formData: FormData) {
     updated_at: new Date().toISOString(),
   };
 
-  if (id) await supabase.from("shop_products").update(row).eq("id", id);
-  else await supabase.from("shop_products").insert(row);
+  const { error } = id
+    ? await supabase.from("shop_products").update(row).eq("id", id)
+    : await supabase.from("shop_products").insert(row);
+  if (error) return { error: `บันทึกสินค้าไม่สำเร็จ: ${error.message}` };
 
   refreshShop(slug);
   if (status === "published") after(() => pingIndexNow([`/shop/${slug}`, "/shop"]));
+  return {};
 }
 
 export async function deleteShopProduct(formData: FormData) {
@@ -164,7 +179,8 @@ export async function deleteShopProduct(formData: FormData) {
     .eq("id", id)
     .maybeSingle();
 
-  await supabase.from("shop_products").delete().eq("id", id);
+  const { error } = await supabase.from("shop_products").delete().eq("id", id);
+  failIf(error, "ลบสินค้าไม่สำเร็จ");
   refreshShop((data as { slug: string } | null)?.slug);
 }
 
@@ -181,13 +197,14 @@ export async function toggleShopProductStatus(formData: FormData) {
   const current = data as { slug: string; status: string } | null;
   if (!current) return;
 
-  await supabase
+  const { error } = await supabase
     .from("shop_products")
     .update({
       status: current.status === "published" ? "draft" : "published",
       updated_at: new Date().toISOString(),
     })
     .eq("id", id);
+  failIf(error, "เปลี่ยนสถานะสินค้าไม่สำเร็จ");
 
   refreshShop(current.slug);
 }
@@ -208,7 +225,7 @@ export async function duplicateShopProduct(formData: FormData) {
 
   // A copy starts hidden and unsold: it exists to be edited, and inheriting
   // sold_count or "featured" would misreport the original's numbers.
-  await supabase.from("shop_products").insert({
+  const { error } = await supabase.from("shop_products").insert({
     slug,
     kind: src.kind,
     title,
@@ -231,6 +248,7 @@ export async function duplicateShopProduct(formData: FormData) {
     display_order: src.display_order,
     updated_at: new Date().toISOString(),
   });
+  failIf(error, "ทำสำเนาสินค้าไม่สำเร็จ");
 
   refreshShop(slug);
 }
@@ -274,7 +292,8 @@ export async function updateOrderStatus(formData: FormData) {
   if (status === "fulfilled" && !current.fulfilled_at) patch.fulfilled_at = now;
   if ((status === "paid" || status === "fulfilled") && !current.paid_at) patch.paid_at = now;
 
-  await supabase.from("shop_orders").update(patch).eq("id", id);
+  const { error } = await supabase.from("shop_orders").update(patch).eq("id", id);
+  failIf(error, "อัปเดตออเดอร์ไม่สำเร็จ");
 
   revalidatePath("/admin/shop");
   revalidatePath("/admin/shop/orders");

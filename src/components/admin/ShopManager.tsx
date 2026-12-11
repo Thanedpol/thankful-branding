@@ -12,6 +12,8 @@ import {
 import RichTextEditor from "./RichTextEditor";
 import AdminSearch from "./AdminSearch";
 import { useScrollJumpGuard } from "./use-scroll-jump-guard";
+import { thrownSaveMessage } from "./save-error";
+import { useDirtyGuard } from "./use-dirty-guard";
 import PrivateFileUpload from "./PrivateFileUpload";
 import { compressImage } from "@/lib/compress-image";
 import {
@@ -300,6 +302,7 @@ function Row({ p, onEdit }: { p: ShopProduct; onEdit: () => void }) {
 function Editor({ item, onClose }: { item: ShopProduct | null; onClose: () => void }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   useScrollJumpGuard(scrollRef);
+  const { guardClose, formProps } = useDirtyGuard();
 
   const currency = item?.currency ?? "thb";
   const [kind, setKind] = useState<ShopProductKind>(item?.kind ?? "digital");
@@ -311,22 +314,36 @@ function Editor({ item, onClose }: { item: ShopProduct | null; onClose: () => vo
   );
   const [billing, setBilling] = useState<ShopBilling>(item?.billing ?? "one_time");
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   return (
     <div
       ref={scrollRef}
       className="fixed inset-0 z-[90] flex items-start justify-center overflow-y-auto p-4 sm:p-8"
     >
-      <div className="absolute inset-0 bg-space" onClick={onClose} />
+      <div className="absolute inset-0 bg-space" onClick={guardClose(onClose)} />
       <form
-        action={async (fd) => {
+        {...formProps}
+        // onSubmit, not `action`: React resets an action form's fields when the
+        // action finishes, which would wipe the edits on a failed save.
+        onSubmit={async (ev) => {
+          ev.preventDefault();
+          if (saving) return;
+          const fd = new FormData(ev.currentTarget);
           setSaving(true);
+          setSaveError(null);
           try {
-            await saveShopProduct(fd);
+            const res = await saveShopProduct(fd);
+            if (res?.error) {
+              setSaveError(res.error);
+              return;
+            }
             onClose();
+          } catch (err) {
+            setSaveError(thrownSaveMessage(err));
           } finally {
-            // A rejected save (expired passcode) would otherwise leave the
-            // button disabled for good, stranding the admin's unsaved work.
+            // A rejected save would otherwise leave the button disabled for
+            // good, stranding the admin's unsaved work.
             setSaving(false);
           }
         }}
@@ -536,11 +553,17 @@ function Editor({ item, onClose }: { item: ShopProduct | null; onClose: () => vo
           )}
         </Section>
 
+        {saveError && (
+          <p className="whitespace-pre-line rounded-md border border-red-400/30 bg-red-400/10 px-3 py-2 text-sm text-red-400">
+            ⚠ {saveError}
+          </p>
+        )}
+
         <div className="flex gap-3 pt-2">
           <button type="submit" disabled={saving} className="btn-neon flex-1 disabled:opacity-50">
             {saving ? "กำลังบันทึก…" : "บันทึก"}
           </button>
-          <button type="button" onClick={onClose} className="btn-ghost">
+          <button type="button" onClick={guardClose(onClose)} className="btn-ghost">
             ยกเลิก
           </button>
         </div>

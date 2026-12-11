@@ -6,6 +6,8 @@ import { savePortfolio, deletePortfolio } from "@/app/admin/actions";
 import ImageUpload from "./ImageUpload";
 import AdminSearch from "./AdminSearch";
 import { useScrollJumpGuard } from "./use-scroll-jump-guard";
+import { thrownSaveMessage } from "./save-error";
+import { useDirtyGuard } from "./use-dirty-guard";
 import type { Portfolio, PortfolioCategory } from "@/lib/types";
 
 const CATS: PortfolioCategory[] = ["Video", "Web", "Design", "Other"];
@@ -99,13 +101,34 @@ export default function PortfolioManager({ items }: { items: Portfolio[] }) {
 function Editor({ item, onClose }: { item: Portfolio | null; onClose: () => void }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   useScrollJumpGuard(scrollRef);
+  const { guardClose, formProps } = useDirtyGuard();
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   return (
     <div ref={scrollRef} className="fixed inset-0 z-[90] flex items-start justify-center overflow-y-auto p-4 sm:p-8">
-      <div className="absolute inset-0 bg-space" onClick={onClose} />
+      <div className="absolute inset-0 bg-space" onClick={guardClose(onClose)} />
       <form
-        action={async (fd) => {
-          await savePortfolio(fd);
-          onClose();
+        {...formProps}
+        // onSubmit, not `action`: React resets an action form's fields when the
+        // action finishes, which would wipe the edits on a failed save.
+        onSubmit={async (ev) => {
+          ev.preventDefault();
+          if (saving) return;
+          const fd = new FormData(ev.currentTarget);
+          setSaving(true);
+          setSaveError(null);
+          try {
+            const res = await savePortfolio(fd);
+            if (res?.error) {
+              setSaveError(res.error);
+              return;
+            }
+            onClose();
+          } catch (err) {
+            setSaveError(thrownSaveMessage(err));
+          } finally {
+            setSaving(false);
+          }
         }}
         className="glass relative z-10 my-4 w-full max-w-lg space-y-4 bg-space-light p-6"
       >
@@ -151,11 +174,17 @@ function Editor({ item, onClose }: { item: Portfolio | null; onClose: () => void
           Featured on homepage (max 6 shown, ordered by display order)
         </label>
 
+        {saveError && (
+          <p className="whitespace-pre-line rounded-md border border-red-400/30 bg-red-400/10 px-3 py-2 text-sm text-red-400">
+            ⚠ {saveError}
+          </p>
+        )}
+
         <div className="flex gap-3 pt-2">
-          <button type="submit" className="btn-neon flex-1">
-            Save
+          <button type="submit" disabled={saving} className="btn-neon flex-1 disabled:opacity-60">
+            {saving ? "กำลังบันทึก…" : "Save"}
           </button>
-          <button type="button" onClick={onClose} className="btn-ghost">
+          <button type="button" onClick={guardClose(onClose)} className="btn-ghost">
             Cancel
           </button>
         </div>

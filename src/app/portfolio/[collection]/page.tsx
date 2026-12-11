@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { safeDecode } from "@/lib/slugify";
 import CollectionView from "@/components/portfolio/CollectionView";
 import JsonLd from "@/components/JsonLd";
 import { collectionPageJsonLd, breadcrumbJsonLd } from "@/lib/seo";
@@ -14,7 +15,7 @@ export async function generateMetadata({
   params: Promise<{ collection: string }>;
 }): Promise<Metadata> {
   const { collection } = await params;
-  const c = await fetchCollectionStrict(decodeURIComponent(collection));
+  const c = await fetchCollectionStrict(safeDecode(collection));
   if (!c) return { title: "ไม่พบผลงาน — Thank Thanedpol" };
   return {
     title: `${c.title} — Thank Thanedpol`,
@@ -29,7 +30,7 @@ export default async function CollectionPage({
   params: Promise<{ collection: string }>;
 }) {
   const { collection } = await params;
-  const c = await fetchCollectionStrict(decodeURIComponent(collection));
+  const c = await fetchCollectionStrict(safeDecode(collection));
   if (!c) notFound();
   return (
     <>

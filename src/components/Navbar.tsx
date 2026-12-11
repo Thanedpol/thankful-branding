@@ -136,7 +136,7 @@ export default function Navbar() {
       </nav>
 
       {open && (
-        <div className="border-t border-line/[0.06] bg-space-light px-6 py-4 lg:hidden">
+        <div className="max-h-[calc(100dvh-4.5rem)] overflow-y-auto overscroll-contain border-t border-line/[0.06] bg-space-light px-6 py-4 lg:hidden">
           <div className="flex flex-col gap-4">
             <SubscribeButton label={t("yt.subscribe")} className="self-start" />
             {LINKS.map((l) => (

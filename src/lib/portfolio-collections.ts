@@ -332,26 +332,40 @@ export async function fetchCollectionEvent(
   if (!isSupabaseConfigured()) return eventFromDefault(collectionSlug, eventSlug);
   const supabase = createPublicClient();
 
-  const { data: ev, error } = await supabase
-    .from("portfolio_events")
-    .select("*")
-    .eq("collection_slug", collectionSlug)
-    .eq("slug", eventSlug)
-    .maybeSingle();
-  if (error)
+  // The event row and the light collection header are independent: read both
+  // at once. The header also says whether the collection is migrated
+  // (groups_meta present), which decides what a missing row means.
+  const [{ data: ev, error }, { data: headRaw, error: headErr }] = await Promise.all([
+    supabase
+      .from("portfolio_events")
+      .select("*")
+      .eq("collection_slug", collectionSlug)
+      .eq("slug", eventSlug)
+      .maybeSingle(),
+    supabase
+      .from("portfolio_collections")
+      .select(`${HEADER_COLS},groups_meta:data->groups_meta`)
+      .eq("slug", collectionSlug)
+      .maybeSingle(),
+  ]);
+  if (error || headErr)
     throw new Error(
-      `fetchCollectionEvent(${collectionSlug}/${eventSlug}): ${error.message}`
+      `fetchCollectionEvent(${collectionSlug}/${eventSlug}): ${(error ?? headErr)!.message}`
     );
-  if (!ev) return fetchEventFromFull(collectionSlug, eventSlug); // pre-migration safety
+  const head = headRaw as LightRow | null;
+  if (!ev) {
+    // No stored row for the collection at all: only the built-in seed can match.
+    if (!head) return eventFromDefault(collectionSlug, eventSlug);
+    // Migrated collection: every event has a row, so a missing row is simply a
+    // wrong / old URL → 404. Never download the multi-MB blob for it (every
+    // typo or bot probe used to pay that cost before answering 404).
+    if (head.groups_meta) return null;
+    return fetchEventFromFull(collectionSlug, eventSlug); // pre-migration safety
+  }
   const row = ev as EventRow;
   if (row.hidden) return null; // switched off by the author — 404, like a deletion
   if (!row.has_content) return null; // known link-only event — no detail page
 
-  const { data: head } = await supabase
-    .from("portfolio_collections")
-    .select(HEADER_COLS)
-    .eq("slug", collectionSlug)
-    .maybeSingle();
   const e: EventItem = {
     title: row.title,
     url: row.url ?? "",
@@ -361,7 +375,7 @@ export async function fetchCollectionEvent(
     sessions: (row.sessions as EventItem["sessions"]) ?? [],
     hasContent: true,
   };
-  return { c: headerCollection(collectionSlug, (head as LightRow) ?? {}), e };
+  return { c: headerCollection(collectionSlug, head ?? {}), e };
 }
 
 function eventFromDefault(collectionSlug: string, eventSlug: string): EventPage | null {

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { safeDecode } from "@/lib/slugify";
 import EventDetailView, {
   type EventItem,
 } from "@/components/portfolio/EventDetailView";
@@ -25,8 +26,8 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { collection, event } = await params;
   const found = await find(
-    decodeURIComponent(collection),
-    decodeURIComponent(event)
+    safeDecode(collection),
+    safeDecode(event)
   );
   if (!found) return { title: "ไม่พบเนื้อหา — Thank Thanedpol" };
   return {
@@ -44,8 +45,8 @@ export default async function CollectionEventPage({
 }) {
   const { collection, event } = await params;
   const found = await find(
-    decodeURIComponent(collection),
-    decodeURIComponent(event)
+    safeDecode(collection),
+    safeDecode(event)
   );
   if (!found) notFound();
   const path = `/portfolio/${found.c.slug}/${found.e.slug}`;

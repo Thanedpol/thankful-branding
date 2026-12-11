@@ -14,13 +14,24 @@ function formatDate(iso: string | null, locale: string) {
   if (!iso) return "";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
+  // Always Bangkok time: the server renders in UTC and the browser in the
+  // reader's zone, so local getters gave two different days for posts published
+  // 00:00–07:00 — a hydration mismatch that re-rendered this rail in the browser.
   if (locale === "th") {
-    return `${d.getDate()} ${MONTHS_TH[d.getMonth()]} ${d.getFullYear() + 543}`;
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone: "Asia/Bangkok",
+      year: "numeric",
+      month: "numeric",
+      day: "numeric",
+    }).formatToParts(d);
+    const n = (t: string) => Number(parts.find((p) => p.type === t)?.value);
+    return `${n("day")} ${MONTHS_TH[n("month") - 1]} ${n("year") + 543}`;
   }
   return d.toLocaleDateString(locale === "zh" ? "zh-CN" : "en-US", {
     year: "numeric",
     month: "short",
     day: "numeric",
+    timeZone: "Asia/Bangkok",
   });
 }
 

@@ -1,6 +1,7 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
+import { BLOG_PREVIEWS_TAG, SITE_PROFILE_TAG } from "@/lib/blog-cache";
 import { after } from "next/server";
 import { pingIndexNow } from "@/lib/indexnow";
 import { isAdminAuthed } from "@/lib/admin-auth";
@@ -8,6 +9,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { hasContent } from "@/lib/portfolio-sessions";
 import { parseHireUrl } from "@/lib/hire";
 import { buildEventRows, buildGroupMeta } from "@/lib/portfolio-events";
+import { collectionDefault } from "@/lib/portfolio-collections";
 import type { PortfolioCategory, PortfolioCollection } from "@/lib/types";
 
 /**
@@ -18,6 +20,20 @@ import type { PortfolioCategory, PortfolioCollection } from "@/lib/types";
 async function assertAdmin() {
   if (!(await isAdminAuthed())) throw new Error("Unauthorized");
   return createAdminClient();
+}
+
+/** For editors that read `{ error }` back: production hides a thrown message,
+ *  so an expired session is RETURNED as readable text instead of thrown. */
+const SESSION_EXPIRED =
+  "เซสชันแอดมินหมดอายุ — ยังไม่ได้บันทึก เปิดแท็บใหม่ไปที่ /admin/login เข้าสู่ระบบ แล้วกลับมากด Save อีกครั้ง (งานในหน้านี้ยังอยู่)";
+
+/**
+ * For actions wired straight to a `<form action>` (no result is read back):
+ * a failed write must not look like a success, so throw and let the admin
+ * error boundary say the change wasn't saved.
+ */
+function failIf(error: { message: string } | null, what: string) {
+  if (error) throw new Error(`${what}: ${error.message}`);
 }
 
 function slugify(s: string) {
@@ -66,11 +82,15 @@ function refreshPublic() {
   revalidatePath("/");
   revalidatePath("/blog");
   revalidatePath("/press-kit");
+  // Cached reads behind every article page (side rail, related posts, byline).
+  revalidateTag(BLOG_PREVIEWS_TAG);
+  revalidateTag(SITE_PROFILE_TAG);
 }
 
 // ─── Portfolio ──────────────────────────────────────────────────────────────
-export async function savePortfolio(formData: FormData) {
-  const supabase = await assertAdmin();
+export async function savePortfolio(formData: FormData): Promise<{ error?: string }> {
+  if (!(await isAdminAuthed())) return { error: SESSION_EXPIRED };
+  const supabase = createAdminClient();
   const id = formData.get("id") as string | null;
 
   const row = {
@@ -84,16 +104,23 @@ export async function savePortfolio(formData: FormData) {
     display_order: Number(formData.get("display_order") ?? 0),
   };
 
-  if (id) await supabase.from("portfolio").update(row).eq("id", id);
-  else await supabase.from("portfolio").insert(row);
+  const { error } = id
+    ? await supabase.from("portfolio").update(row).eq("id", id)
+    : await supabase.from("portfolio").insert(row);
+  if (error) return { error: `บันทึกไม่สำเร็จ: ${error.message}` };
 
   refreshPublic();
   revalidatePath("/admin/portfolio");
+  return {};
 }
 
 export async function deletePortfolio(formData: FormData) {
   const supabase = await assertAdmin();
-  await supabase.from("portfolio").delete().eq("id", String(formData.get("id")));
+  const { error } = await supabase
+    .from("portfolio")
+    .delete()
+    .eq("id", String(formData.get("id")));
+  failIf(error, "ลบผลงานไม่สำเร็จ");
   refreshPublic();
   revalidatePath("/admin/portfolio");
 }
@@ -102,7 +129,8 @@ export async function deletePortfolio(formData: FormData) {
 export async function saveBlog(
   formData: FormData
 ): Promise<{ id: string | null; error?: string }> {
-  const supabase = await assertAdmin();
+  if (!(await isAdminAuthed())) return { id: null, error: SESSION_EXPIRED };
+  const supabase = createAdminClient();
   const id = formData.get("id") as string | null;
   const title = String(formData.get("title"));
   const status = String(formData.get("status")) === "published" ? "published" : "draft";
@@ -194,7 +222,11 @@ export async function saveBlog(
 
 export async function deleteBlog(formData: FormData) {
   const supabase = await assertAdmin();
-  await supabase.from("blog_posts").delete().eq("id", String(formData.get("id")));
+  const { error } = await supabase
+    .from("blog_posts")
+    .delete()
+    .eq("id", String(formData.get("id")));
+  failIf(error, "ลบโพสต์ไม่สำเร็จ");
   refreshPublic();
   revalidatePath("/admin/blog");
 }
@@ -271,9 +303,28 @@ function sameInstant(a: string, b: string): boolean {
 export async function savePortfolioCollection(
   formData: FormData
 ): Promise<{ error?: string; updatedAt?: string }> {
-  const supabase = await assertAdmin();
-  const slug = String(formData.get("slug"));
+  if (!(await isAdminAuthed())) return { error: SESSION_EXPIRED };
+  const supabase = createAdminClient();
+  const slug = String(formData.get("slug") ?? "");
   if (!slug) return { error: "Missing slug" };
+
+  // A brand-new collection must never land on a slug that already exists: the
+  // write below is an upsert, so it would replace that collection's whole blob
+  // and syncPortfolioEvents would then delete every one of its event rows.
+  if (formData.get("is_new") === "1") {
+    if (collectionDefault(slug))
+      return { error: `slug "${slug}" เป็นชื่อสงวนของระบบ — กรุณาใช้ชื่ออื่น` };
+    const { data: taken, error: takenErr } = await supabase
+      .from("portfolio_collections")
+      .select("slug")
+      .eq("slug", slug)
+      .maybeSingle();
+    if (takenErr) return { error: `ตรวจสอบ slug ไม่สำเร็จ: ${takenErr.message}` };
+    if (taken)
+      return {
+        error: `มี collection ที่ใช้ slug "${slug}" อยู่แล้ว — ยังไม่ได้บันทึกเพื่อไม่ให้ทับของเดิม กรุณาใช้ชื่ออื่น`,
+      };
+  }
 
   // Refuse to overwrite work this page never saw. The editor sends the row's
   // updated_at from when it loaded; if the stored row has moved on since (a tab
@@ -314,9 +365,14 @@ export async function savePortfolioCollection(
   // The admin editor strips body HTML from large collections to keep its
   // payload small; those sessions come back empty. Restore each empty body from
   // the stored row so a structure/header edit never wipes imported content.
-  // Primary match is the Facebook url; a positional fallback (parent event +
-  // session index) covers sessions that have no url of their own.
-  type Sess = { url?: string; body?: string; _stripped?: boolean };
+  // Only sessions the editor marks `_stripped` (body never changed) are
+  // restored; a body the author cleared on purpose stays cleared. Each one
+  // carries `_src` — "group|event index|session index" in the STORED structure,
+  // which the stale-write guard above guarantees is the one the editor loaded —
+  // so moving or deleting sessions can't attach a body to the wrong session.
+  // Sessions without `_src` (an editor bundle from before this change) fall
+  // back to the old url / position match.
+  type Sess = { url?: string; body?: string; _stripped?: boolean; _src?: string };
   type Ev = { url?: string; body?: string; _stripped?: boolean; sessions?: Sess[] };
   type Grp = { name?: string; events?: Ev[] };
   const { data: existingRow } = await supabase
@@ -333,6 +389,7 @@ export async function savePortfolioCollection(
     const evBody = new Map<string, string>(); // event url → event body
     const sByUrl = new Map<string, string>(); // session url → body
     const sByPos = new Map<string, string>(); // evKey|index → session body
+    const sBySrc = new Map<string, string>(); // group|event|session → body
     for (const g of stored ?? [])
       (g.events ?? []).forEach((e, ei) => {
         if (e.body && e.url) evBody.set(e.url, e.body);
@@ -341,6 +398,7 @@ export async function savePortfolioCollection(
           if (!s.body) return;
           if (s.url) sByUrl.set(s.url, s.body);
           sByPos.set(ek + "|" + si, s.body);
+          sBySrc.set(`${g.name ?? ""}|${ei}|${si}`, s.body);
         });
       });
     incoming.forEach((g) =>
@@ -349,11 +407,14 @@ export async function savePortfolioCollection(
         delete e._stripped; // internal marker — never persist
         const ek = evKey(g, e, ei);
         (e.sessions ?? []).forEach((s, si) => {
-          if (!hasContent(s.body)) {
-            const restored = (s.url && sByUrl.get(s.url)) || sByPos.get(ek + "|" + si);
+          if (s._stripped && !hasContent(s.body)) {
+            const restored = s._src
+              ? sBySrc.get(s._src)
+              : (s.url && sByUrl.get(s.url)) || sByPos.get(ek + "|" + si);
             if (restored) s.body = restored;
           }
-          delete s._stripped; // internal marker — never persist
+          delete s._stripped; // internal markers — never persist
+          delete s._src;
         });
       })
     );
@@ -431,13 +492,17 @@ export async function savePortfolioCollection(
   return { updatedAt: savedAt };
 }
 
-export async function deletePortfolioCollection(formData: FormData) {
+export async function deletePortfolioCollection(
+  formData: FormData
+): Promise<{ error?: string }> {
   const supabase = await assertAdmin();
-  const slug = String(formData.get("slug"));
-  if (!slug) return;
-  await supabase.from("portfolio_collections").delete().eq("slug", slug);
+  const slug = String(formData.get("slug") ?? "");
+  if (!slug) return { error: "Missing slug" };
+  const { error } = await supabase.from("portfolio_collections").delete().eq("slug", slug);
+  if (error) return { error: `ลบไม่สำเร็จ: ${error.message}` };
   refreshPublic();
   revalidatePath("/admin/collections");
+  return {};
 }
 
 /**
@@ -491,7 +556,7 @@ export async function getEventBodies(
 // ─── Site profile ───────────────────────────────────────────────────────────
 export async function saveProfile(formData: FormData) {
   const supabase = await assertAdmin();
-  await supabase
+  const { error } = await supabase
     .from("site_profile")
     .update({
       name: String(formData.get("name")),
@@ -510,6 +575,7 @@ export async function saveProfile(formData: FormData) {
       updated_at: new Date().toISOString(),
     })
     .eq("id", 1);
+  failIf(error, "บันทึกโปรไฟล์ไม่สำเร็จ");
 
   // CV columns — separate + tolerant so the core save still works if the
   // add-cv-links.sql migration hasn't been applied yet.
@@ -546,7 +612,7 @@ export async function savePressKit(formData: FormData) {
     .map((label, i) => ({ label, file_url: urls[i] ?? "" }))
     .filter((l) => l.label && l.file_url);
 
-  await supabase
+  const { error } = await supabase
     .from("press_kit")
     .update({
       short_bio: String(formData.get("short_bio") ?? "") || null,
@@ -559,6 +625,7 @@ export async function savePressKit(formData: FormData) {
       updated_at: new Date().toISOString(),
     })
     .eq("id", 1);
+  failIf(error, "บันทึก Press kit ไม่สำเร็จ");
   refreshPublic();
   revalidatePath("/admin/press-kit");
 }
@@ -566,17 +633,22 @@ export async function savePressKit(formData: FormData) {
 // ─── Messages ───────────────────────────────────────────────────────────────
 export async function toggleMessageRead(formData: FormData) {
   const supabase = await assertAdmin();
-  await supabase
+  const { error } = await supabase
     .from("contact_messages")
     .update({ is_read: formData.get("is_read") === "true" })
     .eq("id", String(formData.get("id")));
+  failIf(error, "อัปเดตข้อความไม่สำเร็จ");
   revalidatePath("/admin/messages");
   revalidatePath("/admin");
 }
 
 export async function deleteMessage(formData: FormData) {
   const supabase = await assertAdmin();
-  await supabase.from("contact_messages").delete().eq("id", String(formData.get("id")));
+  const { error } = await supabase
+    .from("contact_messages")
+    .delete()
+    .eq("id", String(formData.get("id")));
+  failIf(error, "ลบข้อความไม่สำเร็จ");
   revalidatePath("/admin/messages");
   revalidatePath("/admin");
 }

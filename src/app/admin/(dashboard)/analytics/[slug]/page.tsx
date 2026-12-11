@@ -1,3 +1,4 @@
+import { safeDecode } from "@/lib/slugify";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -21,7 +22,7 @@ export default async function PostAnalyticsPage({
   const sp = await searchParams;
   const r = resolveRange(sp);
 
-  let title = decodeURIComponent(slug);
+  let title = safeDecode(slug);
   let totalAllTime = 0;
   let series: SeriesPoint[] = [];
   let rangeTotals: RangeTotals = { total: 0, unique_visitors: 0 };

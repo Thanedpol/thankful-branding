@@ -13,6 +13,8 @@ import LatestNews from "@/components/LatestNews";
 import { LocalizedTitle, LocalizedExcerpt, LocalizedBody } from "@/components/BlogLocalized";
 import { blogPostingJsonLd } from "@/lib/seo";
 import { createClient } from "@/lib/supabase/server";
+import { createPublicClient } from "@/lib/supabase/public";
+import { getAllBlogPreviews, getSiteAuthorName } from "@/lib/blog-cache";
 import {
   isSupabaseConfigured,
   demoBlogPosts,
@@ -21,18 +23,29 @@ import {
 } from "@/lib/demo-data";
 import type { BlogPost, BlogPreview } from "@/lib/types";
 
+// Per-request on purpose: a members-only body depends on who is logged in.
+// Everything that is the same for every visitor comes from lib/blog-cache.
 export const revalidate = 0;
 
 /** The blog is single-author — the byline is the site owner's name. */
 async function getAuthorName(): Promise<string> {
   if (!isSupabaseConfigured()) return demoProfile.name;
-  const supabase = await createClient();
-  const { data } = await supabase
-    .from("site_profile")
-    .select("name")
-    .eq("id", 1)
-    .maybeSingle();
-  return (data as { name?: string } | null)?.name || demoProfile.name;
+  try {
+    return (await getSiteAuthorName()) || demoProfile.name;
+  } catch {
+    return demoProfile.name;
+  }
+}
+
+/** All published previews (cached). Feeds related posts, the latest-news rail
+ *  and metadata — one cached read instead of three queries per view. */
+async function getPreviews(): Promise<BlogPreview[]> {
+  if (!isSupabaseConfigured()) return demoBlogPreviews;
+  try {
+    return await getAllBlogPreviews();
+  } catch {
+    return [];
+  }
 }
 
 // ─── Related-post ranking by content similarity (TF-IDF-lite) ────────────────
@@ -69,19 +82,7 @@ function termWeights(p: BlogPreview): Map<string, number> {
   return m;
 }
 
-async function getRelatedPosts(slug: string): Promise<BlogPreview[]> {
-  let all: BlogPreview[];
-  if (!isSupabaseConfigured()) {
-    all = demoBlogPreviews;
-  } else {
-    const supabase = await createClient();
-    const { data } = await supabase
-      .from("blog_previews")
-      .select("*")
-      .order("published_at", { ascending: false });
-    all = (data as BlogPreview[]) ?? [];
-  }
-
+function getRelatedPosts(slug: string, all: BlogPreview[]): BlogPreview[] {
   const docs = all.map((p) => ({ p, terms: termWeights(p) }));
   const cur = docs.find((d) => d.p.slug === slug);
   const others = docs.filter((d) => d.p.slug !== slug);
@@ -125,28 +126,17 @@ async function getRelatedPosts(slug: string): Promise<BlogPreview[]> {
     .map((s) => s.p);
 }
 
-/** Newest published posts for the "Latest News" side rail (excludes current). */
-async function getLatestPosts(excludeSlug: string): Promise<BlogPreview[]> {
-  if (!isSupabaseConfigured()) {
-    return demoBlogPreviews.filter((p) => p.slug !== excludeSlug).slice(0, 5);
-  }
-  const supabase = await createClient();
-  const { data } = await supabase
-    .from("blog_previews")
-    .select("*")
-    .order("published_at", { ascending: false })
-    .limit(6);
-  return ((data as BlogPreview[]) ?? [])
-    .filter((p) => p.slug !== excludeSlug)
-    .slice(0, 5);
+/** Newest published posts for the "Latest News" side rail (excludes current).
+ *  `all` is already newest-first. */
+function getLatestPosts(excludeSlug: string, all: BlogPreview[]): BlogPreview[] {
+  return all.filter((p) => p.slug !== excludeSlug).slice(0, 5);
 }
 
 async function getPreviewBySlug(slug: string): Promise<BlogPreview | null> {
-  if (!isSupabaseConfigured()) {
-    return demoBlogPreviews.find((p) => p.slug === slug) ?? null;
-  }
-  const supabase = await createClient();
-  const { data } = await supabase
+  const cached = (await getPreviews()).find((p) => p.slug === slug);
+  if (cached || !isSupabaseConfigured()) return cached ?? null;
+  // Not in the cached list (e.g. published seconds ago): ask the database.
+  const { data } = await createPublicClient()
     .from("blog_previews")
     .select("*")
     .eq("slug", slug)
@@ -199,8 +189,9 @@ export default async function BlogDetail({
   if (!isSupabaseConfigured()) {
     const demoPost = demoBlogPosts[slug];
     if (demoPost) {
-      const related = await getRelatedPosts(slug);
-      const latest = await getLatestPosts(slug);
+      const all = await getPreviews();
+      const related = getRelatedPosts(slug, all);
+      const latest = getLatestPosts(slug, all);
       return (
         <PublishedPost
           post={demoPost}
@@ -216,9 +207,10 @@ export default async function BlogDetail({
     notFound();
   }
 
+  // No auth.getUser() here: middleware already refreshes the session on every
+  // /blog request, and the query below carries the visitor's token. Calling it
+  // again only added an Auth round trip to every logged-in member's view.
   const supabase = await createClient();
-
-  await supabase.auth.getUser();
 
   // RLS returns the full row only if the post is public OR the user is logged in.
   const { data: full } = await supabase
@@ -244,19 +236,27 @@ export default async function BlogDetail({
 
   // Members-only continuation (RLS returns it only for logged-in members;
   // anonymous visitors get null and see the gate). Tolerant pre-migration.
-  let memberBody: string | null = null;
-  if (post.has_member_content) {
-    const { data: mc } = await supabase
-      .from("blog_member_content")
-      .select("member_body")
-      .eq("post_id", post.id)
-      .maybeSingle();
-    memberBody = (mc as { member_body: string | null } | null)?.member_body ?? null;
-  }
+  // Runs alongside the cached reads instead of before them.
+  const memberBodyP: Promise<string | null> = post.has_member_content
+    ? Promise.resolve(
+        supabase
+          .from("blog_member_content")
+          .select("member_body")
+          .eq("post_id", post.id)
+          .maybeSingle()
+      ).then(
+        ({ data: mc }) =>
+          (mc as { member_body: string | null } | null)?.member_body ?? null
+      )
+    : Promise.resolve(null);
 
-  const authorName = await getAuthorName();
-  const related = await getRelatedPosts(slug);
-  const latest = await getLatestPosts(slug);
+  const [memberBody, authorName, all] = await Promise.all([
+    memberBodyP,
+    getAuthorName(),
+    getPreviews(),
+  ]);
+  const related = getRelatedPosts(slug, all);
+  const latest = getLatestPosts(slug, all);
   return (
     <PublishedPost
       post={post}

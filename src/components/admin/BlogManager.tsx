@@ -8,6 +8,8 @@ import RichTextEditor from "./RichTextEditor";
 import AdminSearch from "./AdminSearch";
 import TranslateButton from "./TranslateButton";
 import { useScrollJumpGuard } from "./use-scroll-jump-guard";
+import { thrownSaveMessage } from "./save-error";
+import { useDirtyGuard } from "./use-dirty-guard";
 import type { BlogPost } from "@/lib/types";
 
 const field =
@@ -153,12 +155,22 @@ function Badge({ on, yes, no }: { on: boolean; yes: string; no: string }) {
 function Editor({ item, onClose }: { item: BlogPost | null; onClose: () => void }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   useScrollJumpGuard(scrollRef);
+  const { guardClose, formProps } = useDirtyGuard();
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   return (
     <div ref={scrollRef} className="fixed inset-0 z-[90] flex items-start justify-center overflow-y-auto p-4 sm:p-8">
-      <div className="absolute inset-0 bg-space" onClick={onClose} />
+      <div className="absolute inset-0 bg-space" onClick={guardClose(onClose)} />
       <form
-        action={async (fd) => {
+        {...formProps}
+        // onSubmit, not `action`: React resets an action form's uncontrolled
+        // fields (title, excerpt, the body's hidden input) when the action
+        // finishes — so a failed save used to silently revert them, and a retry
+        // submitted the OLD body while the editor still showed the new one.
+        onSubmit={async (ev) => {
+          ev.preventDefault();
+          if (saving) return;
+          const fd = new FormData(ev.currentTarget);
           setSaveError(null);
           // Convert the local (Thai) wall-clock publish time → UTC ISO so the
           // server stores an unambiguous instant (browser knows the timezone).
@@ -175,7 +187,16 @@ function Editor({ item, onClose }: { item: BlogPost | null; onClose: () => void 
             if (!Number.isNaN(d.getTime())) fd.set("published_at", d.toISOString());
           }
           fd.delete("published_at_local");
-          const res = await saveBlog(fd);
+          setSaving(true);
+          let res: Awaited<ReturnType<typeof saveBlog>>;
+          try {
+            res = await saveBlog(fd);
+          } catch (err) {
+            setSaveError(thrownSaveMessage(err));
+            return;
+          } finally {
+            setSaving(false);
+          }
           if (res?.error) {
             setSaveError(res.error);
             return; // keep the editor open so the work isn't lost
@@ -264,10 +285,10 @@ function Editor({ item, onClose }: { item: BlogPost | null; onClose: () => void 
         )}
 
         <div className="flex gap-3 pt-2">
-          <button type="submit" className="btn-neon flex-1">
-            Save
+          <button type="submit" disabled={saving} className="btn-neon flex-1 disabled:opacity-60">
+            {saving ? "กำลังบันทึก…" : "Save"}
           </button>
-          <button type="button" onClick={onClose} className="btn-ghost">
+          <button type="button" onClick={guardClose(onClose)} className="btn-ghost">
             Cancel
           </button>
         </div>
