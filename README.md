@@ -1,12 +1,15 @@
-![Thank Thanedpol — AI · Business · Science & Technology](https://cdn.jsdelivr.net/gh/Thanedpol/thankful-branding@main/docs/cover.png)
+![Thankful — AI · Business · Science & Technology](https://cdn.jsdelivr.net/gh/Thanedpol/thankful-branding@main/docs/cover.png)
 
-# Thank Thanedpol — เล่าข่าว AI · ธุรกิจ · วิทยาศาสตร์และเทคโนโลยี
+# Thankful — เล่าข่าว AI · ธุรกิจ · วิทยาศาสตร์และเทคโนโลยี
 
 > *Making AI, business, and technology news simple, timely, and useful.*
 
-เว็บไซต์ส่วนตัวของ **Thank Thanedpol** คอนเทนต์ครีเอเตอร์ที่เล่าข่าว
+**Thankful** คือแบรนด์ของ **Thank Thanedpol** คอนเทนต์ครีเอเตอร์ที่เล่าข่าว
 **AI ธุรกิจ วิทยาศาสตร์และเทคโนโลยี** ทั้งในไทยและต่างประเทศ
 ให้เข้าใจง่าย ทันเหตุการณ์ และนำไปใช้ได้จริง
+
+> ชื่อแบรนด์คือ **Thankful** เฉย ๆ ส่วน repo นี้ชื่อ `thankful-branding`
+> เพราะชื่อ Thankful เดี่ยว ๆ มีคนใช้ไปแล้ว
 
 ---
 
@@ -30,10 +33,10 @@
 
 ## เข้าชมเว็บไซต์
 
-🔗 **เว็บไซต์:** _(ใส่ลิงก์เว็บของคุณตรงนี้)_
+🔗 **เว็บไซต์:** [thankful-branding.vercel.app](https://thankful-branding.vercel.app)
 
 ติดตามข่าวและผลงานใหม่ ๆ ได้ที่หน้าเว็บเลย 🚀
 
 ---
 
-<sub>© Thank Thanedpol — Content Creator · AI & Business · Science & Technology</sub>
+<sub>© Thankful by Thank Thanedpol — Content Creator · AI & Business · Science & Technology</sub>
