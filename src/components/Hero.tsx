@@ -150,7 +150,7 @@ export default function Hero({ profile }: { profile: SiteProfile | null }) {
         <div className="relative order-1 mx-auto w-[min(92vw,440px)] md:order-2 md:w-full md:max-w-[680px]">
           <EarthScene />
           {/* Thankie floats at the lower left of the globe, over its own patch only */}
-          <div className="absolute -left-[3%] top-[44%] z-10 w-[34%] md:w-[30%]">
+          <div className="absolute -left-[6%] top-[34%] z-10 md:top-[40%] w-[42%] md:w-[36%]">
             <MascotScene />
           </div>
         </div>

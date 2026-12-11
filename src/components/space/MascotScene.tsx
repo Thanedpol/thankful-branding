@@ -3,10 +3,12 @@
 import { Component, Suspense, useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 
 /**
- * "Thankie", the brand's astronaut-bot mascot, built from plain three.js
- * shapes (no model file to download). Drag to spin it all the way round, tap
+ * "Thankie", the brand's chibi mascot (side-swept quiff, thick black glasses, sunny jacket,
+ * headphones round the neck), built from plain three.js shapes with no model file. Drag to spin it all the way round, tap
  * to make it wave and hop, and its head follows the cursor. It sleeps while
  * offscreen or in a hidden tab, and holds still for visitors who asked for
  * less motion.
@@ -26,12 +28,80 @@ interface Ctl {
   jump: number; // seconds of hop left
 }
 
-const WHITE = "#f3f7ff";
-const NAVY = "#06102a";
-const BLUE = "#1659d6";
+const SKIN = "#efc6a1";
+const HAIR = "#17130f";
+const JACKET = "#f7c431";
+const TEE = "#f6f8ff";
+const JEANS = "#2f5bb8";
+const WHITE = "#f4f7ff";
 const GREEN = "#00bf63";
 const GOLD = "#f5c45e";
-const GLOW = "#46ffa8";
+const INK = "#12151d";
+
+/** Soft studio reflections, so glossy surfaces have something to reflect. */
+function Studio() {
+  const gl = useThree((s) => s.gl);
+  const scene = useThree((s) => s.scene);
+  useEffect(() => {
+    const pm = new THREE.PMREMGenerator(gl);
+    const room = new RoomEnvironment();
+    const rt = pm.fromScene(room, 0.04);
+    scene.environment = rt.texture;
+    scene.environmentIntensity = 0.55;
+    return () => {
+      scene.environment = null;
+      rt.dispose();
+      pm.dispose();
+    };
+  }, [gl, scene]);
+  return null;
+}
+
+const HEAD: [number, number, number] = [1, 0.97, 0.96];
+
+/**
+ * One lock of the swept fringe, laid on the forehead at (x, y) and tilted to
+ * follow the curve of the skull. Spread left to right and angled downward, they
+ * make the side-parted quiff from the reference photo.
+ */
+function lock(x: number, y: number, sx: number, sy: number, sz: number, rz: number) {
+  const z = Math.sqrt(Math.max(0.05, 1 - (x / HEAD[0]) ** 2 - (y / HEAD[1]) ** 2)) * HEAD[2] + 0.035;
+  const rot: [number, number, number] = [-Math.asin(Math.min(0.95, y / HEAD[1])) * 0.85, Math.asin(Math.max(-0.95, Math.min(0.95, x))) * 0.8, rz];
+  return { pos: [x, y, z] as [number, number, number], scale: [sx, sy, sz] as [number, number, number], rot };
+}
+const LOCKS = [
+  lock(-0.5, 0.7, 0.24, 0.085, 0.15, -0.1),
+  lock(-0.3, 0.84, 0.36, 0.09, 0.17, -0.3),
+  lock(0.05, 0.93, 0.44, 0.1, 0.2, -0.3),
+  lock(-0.02, 0.79, 0.4, 0.095, 0.18, -0.36),
+  lock(0.3, 0.71, 0.36, 0.09, 0.16, -0.44),
+  lock(0.56, 0.6, 0.26, 0.08, 0.14, -0.52),
+];
+
+function roundedRect(path: THREE.Shape | THREE.Path, w: number, h: number, r: number) {
+  const x = -w / 2;
+  const y = -h / 2;
+  path.moveTo(x + r, y);
+  path.lineTo(x + w - r, y);
+  path.quadraticCurveTo(x + w, y, x + w, y + r);
+  path.lineTo(x + w, y + h - r);
+  path.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  path.lineTo(x + r, y + h);
+  path.quadraticCurveTo(x, y + h, x, y + h - r);
+  path.lineTo(x, y + r);
+  path.quadraticCurveTo(x, y, x + r, y);
+}
+
+function radialTexture(stops: [number, string][]) {
+  const c = document.createElement("canvas");
+  c.width = c.height = 128;
+  const g = c.getContext("2d")!;
+  const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  for (const [o, col] of stops) grad.addColorStop(o, col);
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(c);
+}
 
 function Mascot({
   ctl,
@@ -50,29 +120,69 @@ function Mascot({
   const eyes = useRef<THREE.Group>(null);
   const armR = useRef<THREE.Group>(null);
   const armL = useRef<THREE.Group>(null);
-  const flameL = useRef<THREE.Group>(null);
-  const flameR = useRef<THREE.Group>(null);
-  const orb = useRef<THREE.MeshStandardMaterial>(null);
+  const pad = useRef<THREE.Mesh>(null);
   const st = useRef({ t: 0, blinkAt: 2.2, blink: 0, sway: 0, wave: 0 });
 
-  // the curved microphone arm of the headset, nodding to the logo's mic
-  const mic = useMemo(
-    () =>
-      new THREE.TubeGeometry(
+  const geo = useMemo(() => {
+    // thick black rectangular frames, as in the photo
+    const outer = new THREE.Shape();
+    roundedRect(outer, 0.64, 0.48, 0.14);
+    const hole = new THREE.Path();
+    roundedRect(hole, 0.5, 0.34, 0.1);
+    outer.holes.push(hole);
+    const lensShape = new THREE.Shape();
+    roundedRect(lensShape, 0.52, 0.36, 0.1);
+    return {
+      frame: new THREE.ExtrudeGeometry(outer, { depth: 0.04, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 2 }),
+      lens: new THREE.ShapeGeometry(lensShape),
+      shoe: new RoundedBoxGeometry(0.42, 0.22, 0.64, 4, 0.1),
+      sole: new RoundedBoxGeometry(0.44, 0.07, 0.66, 3, 0.03),
+      tee: new RoundedBoxGeometry(0.3, 0.8, 0.08, 3, 0.035),
+      // headphone cable resting round the neck
+      cable: new THREE.TubeGeometry(
         new THREE.CatmullRomCurve3([
-          new THREE.Vector3(0.9, -0.1, 0.05),
-          new THREE.Vector3(0.95, -0.3, 0.38),
-          new THREE.Vector3(0.62, -0.36, 0.76),
-          new THREE.Vector3(0.26, -0.2, 0.9),
+          new THREE.Vector3(-0.27, -0.3, 0.46),
+          new THREE.Vector3(-0.3, -0.05, 0.38),
+          new THREE.Vector3(-0.05, 0.05, 0.3),
+          new THREE.Vector3(0.05, 0.05, 0.3),
+          new THREE.Vector3(0.3, -0.05, 0.38),
+          new THREE.Vector3(0.27, -0.3, 0.46),
         ]),
         24,
-        0.026,
-        8,
+        0.02,
+        6,
         false
       ),
+    };
+  }, []);
+  useEffect(
+    () => () => {
+      Object.values(geo).forEach((g) => g.dispose());
+    },
+    [geo]
+  );
+  const tex = useMemo(
+    () => ({
+      floor: radialTexture([
+        [0, "rgba(70,255,168,0.85)"],
+        [0.45, "rgba(0,191,99,0.28)"],
+        [1, "rgba(0,191,99,0)"],
+      ]),
+      aura: radialTexture([
+        [0, "rgba(40,220,140,0.34)"],
+        [0.5, "rgba(20,140,110,0.12)"],
+        [1, "rgba(20,140,110,0)"],
+      ]),
+    }),
     []
   );
-  useEffect(() => () => mic.dispose(), [mic]);
+  useEffect(
+    () => () => {
+      tex.floor.dispose();
+      tex.aura.dispose();
+    },
+    [tex]
+  );
 
   useFrame((_, rawDt) => {
     const c = ctl.current;
@@ -100,14 +210,16 @@ function Mascot({
     s.sway += ((resting && !still ? 1 : 0) - s.sway) * (1 - Math.exp(-dt * 3));
 
     const g = root.current;
+    let lift = 0;
     if (g) {
       g.rotation.y = c.yaw + Math.sin(s.t * 0.7) * 0.22 * s.sway;
-      let y = still ? 0 : Math.sin(s.t * 1.5) * 0.09;
+      let y = still ? 0 : Math.sin(s.t * 1.5) * 0.07;
       let stretch = 1;
       if (c.jump > 0) {
         const p = 1 - c.jump / JUMP_SECONDS;
-        y += Math.sin(p * Math.PI) * 0.7;
-        stretch = 1 + 0.07 * Math.sin(p * Math.PI);
+        lift = Math.sin(p * Math.PI);
+        y += lift * 0.7;
+        stretch = 1 + 0.07 * lift;
         c.jump -= dt;
       }
       g.position.y = y;
@@ -121,6 +233,7 @@ function Mascot({
       const k = 1 - Math.exp(-dt * 6);
       h.rotation.y += (c.look.x * 0.5 * front - h.rotation.y) * k;
       h.rotation.x += (c.look.y * 0.3 * front - h.rotation.x) * k;
+      h.rotation.z = still ? 0 : Math.sin(s.t * 1.1) * 0.025;
     }
 
     // ─ blink ─
@@ -128,140 +241,209 @@ function Mascot({
       s.blink = 0.13;
       s.blinkAt = s.t + 2.4 + Math.random() * 3;
     }
-    if (eyes.current) eyes.current.scale.y = s.blink > 0 ? 0.12 : 1;
+    if (eyes.current) eyes.current.scale.y = s.blink > 0 ? 0.1 : 1;
     s.blink -= dt;
 
-    // ─ arms: wave on hello and on tap ─
+    // ─ arms: a confident wide stance, one hand waves on hello and on tap ─
     s.wave += ((c.wave > 0 ? 1 : 0) - s.wave) * (1 - Math.exp(-dt * 8));
     c.wave -= dt;
     if (armR.current) {
-      const rest = 0.35 + (still ? 0 : Math.sin(s.t * 1.2) * 0.04);
-      armR.current.rotation.z = rest + (2.5 + Math.sin(s.t * 11) * 0.35 - rest) * s.wave;
+      const rest = 0.42 + (still ? 0 : Math.sin(s.t * 1.2) * 0.03);
+      armR.current.rotation.z = rest + (2.55 + Math.sin(s.t * 11) * 0.35 - rest) * s.wave;
     }
-    if (armL.current) armL.current.rotation.z = -0.35 - (still ? 0 : Math.sin(s.t * 1.2 + 1) * 0.04);
+    if (armL.current) armL.current.rotation.z = -0.42 - (still ? 0 : Math.sin(s.t * 1.2 + 1) * 0.03);
 
-    // ─ jet flames and the antenna light ─
-    const burn = (c.jump > 0 ? 1.7 : 1) * (still ? 1 : 0.85 + 0.2 * Math.sin(s.t * 28));
-    if (flameL.current) flameL.current.scale.y = burn;
-    if (flameR.current) flameR.current.scale.y = burn * (still ? 1 : 0.95 + 0.1 * Math.sin(s.t * 31 + 1));
-    if (orb.current) orb.current.emissiveIntensity = 1.4 + (still ? 0 : 0.6 * Math.sin(s.t * 3));
+    // ─ glow under the feet shrinks as it hops up ─
+    if (pad.current) {
+      const k = 1 - lift * 0.35;
+      pad.current.scale.set(k, k, k);
+      pad.current.position.y = -2.1 - (g ? g.position.y : 0);
+    }
   });
 
   return (
     <>
-      <ambientLight intensity={1.1} />
-      <directionalLight position={[3, 4, 5]} intensity={2.6} />
-      <pointLight position={[-4, 1, -3]} intensity={30} color="#5aa0ff" />
-      <pointLight position={[3, -2, 3]} intensity={10} color={GOLD} />
+      <Studio />
+      <ambientLight intensity={0.5} />
+      <directionalLight position={[3, 5, 6]} intensity={2.4} />
+      <pointLight position={[-5, 2, -4]} intensity={40} color="#5aa0ff" />
+      <pointLight position={[5, -1, -3]} intensity={25} color={GOLD} />
 
-      <group ref={root} position={[0, 0.1, 0]}>
-        {/* body */}
-        <mesh position={[0, -0.45, 0]}>
-          <capsuleGeometry args={[0.5, 0.55, 8, 20]} />
-          <meshStandardMaterial color={BLUE} roughness={0.5} metalness={0.1} />
-        </mesh>
-        {/* chest badge */}
-        <mesh position={[0, -0.35, 0.5]}>
-          <torusGeometry args={[0.17, 0.035, 12, 32]} />
-          <meshStandardMaterial color={GOLD} metalness={0.5} roughness={0.35} />
-        </mesh>
-        <mesh position={[0, -0.35, 0.5]}>
-          <circleGeometry args={[0.14, 24]} />
-          <meshBasicMaterial color={GLOW} />
-        </mesh>
-        {/* jet pack on the back, so spinning it round shows something */}
-        <mesh position={[0, -0.35, -0.55]}>
-          <boxGeometry args={[0.62, 0.62, 0.22]} />
-          <meshStandardMaterial color={WHITE} roughness={0.5} />
-        </mesh>
-        {([-0.22, 0.22] as const).map((x) => (
-          <group key={x} ref={x < 0 ? flameL : flameR} position={[x, -1.27, 0]}>
-            <mesh position={[0, -0.2, 0]} rotation={[Math.PI, 0, 0]}>
-              <coneGeometry args={[0.13, 0.4, 14]} />
-              <meshBasicMaterial color="#ffb347" />
+      {/* a green glow behind and under him; stays put while the body bobs */}
+      <mesh position={[0, 0.2, -2.5]}>
+        <planeGeometry args={[4.6, 4.6]} />
+        <meshBasicMaterial map={tex.aura} transparent depthWrite={false} blending={THREE.AdditiveBlending} />
+      </mesh>
+      <mesh ref={pad} position={[0, -2.1, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[2.8, 2.8]} />
+        <meshBasicMaterial map={tex.floor} transparent depthWrite={false} blending={THREE.AdditiveBlending} />
+      </mesh>
+
+      <group ref={root} position={[0, 0.2, 0]}>
+        {/* legs: denim, feet planted wide */}
+        {([-0.27, 0.27] as const).map((x) => (
+          <group key={x} position={[x, 0, 0]}>
+            <mesh position={[0, -1.4, 0]}>
+              <capsuleGeometry args={[0.2, 0.32, 8, 14]} />
+              <meshPhysicalMaterial color={JEANS} roughness={0.7} />
+            </mesh>
+            <mesh geometry={geo.shoe} position={[0, -1.82, 0.08]}>
+              <meshPhysicalMaterial color={WHITE} roughness={0.35} clearcoat={0.6} clearcoatRoughness={0.3} />
+            </mesh>
+            <mesh geometry={geo.sole} position={[0, -1.95, 0.08]}>
+              <meshStandardMaterial color={GREEN} emissive={GREEN} emissiveIntensity={0.9} roughness={0.4} />
             </mesh>
           </group>
         ))}
-        {([-0.22, 0.22] as const).map((x) => (
-          <mesh key={`n${x}`} position={[x, -1.2, 0]}>
-            <cylinderGeometry args={[0.15, 0.12, 0.14, 16]} />
-            <meshStandardMaterial color={GOLD} metalness={0.5} roughness={0.35} />
+
+        {/* body: broad shoulders in an open sunny jacket over a white tee */}
+        <mesh position={[0, -0.55, 0]} scale={[1.22, 1, 0.84]}>
+          <capsuleGeometry args={[0.5, 0.34, 10, 24]} />
+          <meshPhysicalMaterial color={JACKET} roughness={0.55} clearcoat={0.2} clearcoatRoughness={0.5} />
+        </mesh>
+        <mesh geometry={geo.tee} position={[0, -0.5, 0.43]}>
+          <meshPhysicalMaterial color={TEE} roughness={0.6} />
+        </mesh>
+        {/* zip edges */}
+        {([-0.17, 0.17] as const).map((x) => (
+          <mesh key={`z${x}`} position={[x, -0.5, 0.44]}>
+            <boxGeometry args={[0.025, 0.8, 0.05]} />
+            <meshStandardMaterial color="#c99a10" metalness={0.4} roughness={0.5} />
           </mesh>
         ))}
+        {/* headphones resting round his neck */}
+        <mesh geometry={geo.cable}>
+          <meshStandardMaterial color={INK} roughness={0.5} />
+        </mesh>
+        {([-0.27, 0.27] as const).map((x) => (
+          <group key={`p${x}`} position={[x, -0.32, 0.47]} rotation={[Math.PI / 2, 0, 0]}>
+            <mesh>
+              <cylinderGeometry args={[0.15, 0.15, 0.11, 28]} />
+              <meshPhysicalMaterial color={GREEN} roughness={0.25} clearcoat={1} emissive={GREEN} emissiveIntensity={0.2} />
+            </mesh>
+            <mesh position={[0, 0.058, 0]}>
+              <cylinderGeometry args={[0.09, 0.09, 0.02, 24]} />
+              <meshStandardMaterial color="#46ffa8" emissive="#46ffa8" emissiveIntensity={0.8} />
+            </mesh>
+          </group>
+        ))}
+        {/* neck */}
+        <mesh position={[0, -0.02, 0]}>
+          <cylinderGeometry args={[0.24, 0.27, 0.3, 20]} />
+          <meshPhysicalMaterial color={SKIN} roughness={0.6} />
+        </mesh>
 
-        {/* arms: pivot at the shoulder, hanging down */}
-        <group ref={armR} position={[0.58, -0.15, 0]}>
-          <mesh position={[0, -0.3, 0]}>
-            <capsuleGeometry args={[0.13, 0.3, 6, 12]} />
-            <meshStandardMaterial color={WHITE} roughness={0.5} />
-          </mesh>
-          <mesh position={[0, -0.64, 0]}>
-            <sphereGeometry args={[0.17, 16, 16]} />
-            <meshStandardMaterial color={WHITE} roughness={0.5} />
-          </mesh>
-        </group>
-        <group ref={armL} position={[-0.58, -0.15, 0]}>
-          <mesh position={[0, -0.3, 0]}>
-            <capsuleGeometry args={[0.13, 0.3, 6, 12]} />
-            <meshStandardMaterial color={WHITE} roughness={0.5} />
-          </mesh>
-          <mesh position={[0, -0.64, 0]}>
-            <sphereGeometry args={[0.17, 16, 16]} />
-            <meshStandardMaterial color={WHITE} roughness={0.5} />
-          </mesh>
-        </group>
+        {/* arms: strong sleeves, fists; pivot at the shoulder */}
+        {([
+          [armR, 0.68],
+          [armL, -0.68],
+        ] as const).map(([ref, x]) => (
+          <group key={x} ref={ref} position={[x, -0.28, 0]}>
+            <mesh position={[0, -0.22, 0]}>
+              <capsuleGeometry args={[0.17, 0.22, 8, 14]} />
+              <meshPhysicalMaterial color={JACKET} roughness={0.55} clearcoat={0.2} />
+            </mesh>
+            <mesh position={[0, -0.55, 0]}>
+              <sphereGeometry args={[0.19, 20, 20]} />
+              <meshPhysicalMaterial color={SKIN} roughness={0.6} />
+            </mesh>
+          </group>
+        ))}
 
         {/* head */}
-        <group ref={head} position={[0, 0.75, 0]}>
-          <mesh>
-            <sphereGeometry args={[0.85, 40, 32]} />
-            <meshStandardMaterial color={WHITE} roughness={0.4} metalness={0.05} />
+        <group ref={head} position={[0, 1.0, 0]}>
+          <mesh scale={HEAD}>
+            <sphereGeometry args={[1, 48, 36]} />
+            <meshPhysicalMaterial color={SKIN} roughness={0.55} clearcoat={0.2} clearcoatRoughness={0.5} />
           </mesh>
-          {/* visor */}
-          <mesh position={[0, 0.03, 0.52]} scale={[1, 0.78, 0.55]}>
-            <sphereGeometry args={[0.62, 32, 24]} />
-            <meshStandardMaterial color={NAVY} roughness={0.15} metalness={0.6} />
+          {/* a firmer jaw and chin keeps the cute round head masculine */}
+          <mesh position={[0, -0.52, -0.06]} scale={[0.84, 0.55, 0.74]}>
+            <sphereGeometry args={[1, 36, 28]} />
+            <meshPhysicalMaterial color={SKIN} roughness={0.55} clearcoat={0.2} clearcoatRoughness={0.5} />
           </mesh>
-          {/* eyes and smile glow on their own, like a screen */}
-          <group ref={eyes} position={[0, 0.07, 0.845]}>
-            {([-0.2, 0.2] as const).map((x) => (
-              <mesh key={x} position={[x, 0, 0]} scale={[0.5, 0.85, 0.3]}>
-                <sphereGeometry args={[0.15, 16, 16]} />
-                <meshBasicMaterial color={GLOW} />
-              </mesh>
-            ))}
-          </group>
-          <mesh position={[0, -0.1, 0.845]} rotation={[0, 0, Math.PI]}>
-            <torusGeometry args={[0.12, 0.02, 8, 24, Math.PI]} />
-            <meshBasicMaterial color={GLOW} />
+
+          {/* hair: short sides, a swept-back cap, big quiff, fringe falling to one side */}
+          <mesh scale={[HEAD[0] * 1.07, HEAD[1] * 1.06, HEAD[2] * 1.06]} rotation={[-0.45, 0, 0]}>
+            <sphereGeometry args={[1, 48, 36, 0, TAU, 0, 1.5]} />
+            <meshPhysicalMaterial color={HAIR} roughness={0.7} clearcoat={0.12} clearcoatRoughness={0.7} side={THREE.DoubleSide} />
           </mesh>
-          {/* headset: band over the top, green ear cups, mic arm */}
-          <mesh>
-            <torusGeometry args={[0.92, 0.035, 12, 56, Math.PI]} />
-            <meshStandardMaterial color={GOLD} metalness={0.5} roughness={0.35} />
+          <mesh position={[0.1, 0.94, 0.14]} rotation={[-0.3, 0, -0.18]} scale={[0.86, 0.25, 0.6]}>
+            <sphereGeometry args={[1, 32, 24]} />
+            <meshPhysicalMaterial color={HAIR} roughness={0.7} clearcoat={0.12} clearcoatRoughness={0.7} />
           </mesh>
-          {([-0.9, 0.9] as const).map((x) => (
-            <mesh key={x} position={[x, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
-              <cylinderGeometry args={[0.21, 0.21, 0.17, 24]} />
-              <meshStandardMaterial color={GREEN} roughness={0.4} emissive={GREEN} emissiveIntensity={0.25} />
+          {LOCKS.map((l, i) => (
+            <mesh key={i} position={l.pos} rotation={l.rot} scale={l.scale}>
+              <sphereGeometry args={[1, 24, 18]} />
+              <meshPhysicalMaterial color={HAIR} roughness={0.7} clearcoat={0.12} clearcoatRoughness={0.7} />
             </mesh>
           ))}
-          <mesh geometry={mic}>
-            <meshStandardMaterial color={GOLD} metalness={0.5} roughness={0.35} />
+          {([-1, 1] as const).map((sx) => (
+            <mesh key={`sb${sx}`} position={[sx * 0.93, 0.2, 0.2]} scale={[0.1, 0.28, 0.16]}>
+              <sphereGeometry args={[1, 16, 16]} />
+              <meshPhysicalMaterial color={HAIR} roughness={0.7} />
+            </mesh>
+          ))}
+
+          {/* eyes */}
+          <group ref={eyes} position={[0, 0.02, 0.86]}>
+            {([-0.36, 0.36] as const).map((x) => (
+              <group key={x} position={[x, 0, 0]}>
+                <mesh scale={[0.1, 0.14, 0.07]}>
+                  <sphereGeometry args={[1, 20, 20]} />
+                  <meshPhysicalMaterial color={INK} roughness={0.1} clearcoat={1} />
+                </mesh>
+                <mesh position={[0.035, 0.05, 0.06]}>
+                  <sphereGeometry args={[0.03, 12, 12]} />
+                  <meshBasicMaterial color="#ffffff" />
+                </mesh>
+              </group>
+            ))}
+          </group>
+          {/* thick black rectangular glasses */}
+          {([-0.37, 0.37] as const).map((x) => (
+            <group key={`g${x}`} position={[x, 0.02, 0.9]} rotation={[0, x < 0 ? -0.22 : 0.22, 0]}>
+              <mesh geometry={geo.frame} position={[0, 0, -0.02]}>
+                <meshPhysicalMaterial color={INK} roughness={0.25} clearcoat={1} />
+              </mesh>
+              <mesh geometry={geo.lens} position={[0, 0, 0.01]}>
+                <meshPhysicalMaterial color="#cfe6ff" transparent opacity={0.12} roughness={0.05} clearcoat={1} depthWrite={false} />
+              </mesh>
+            </group>
+          ))}
+          <mesh position={[0, 0.07, 0.93]} rotation={[0, 0, Math.PI / 2]}>
+            <cylinderGeometry args={[0.03, 0.03, 0.12, 8]} />
+            <meshPhysicalMaterial color={INK} roughness={0.25} clearcoat={1} />
           </mesh>
-          <mesh position={[0.26, -0.2, 0.9]}>
+          {/* brows: thick and slightly lowered inward, a firm look */}
+          {([-0.37, 0.37] as const).map((x) => (
+            <mesh key={`b${x}`} position={[x, 0.42, 0.88]} rotation={[0, 0, (x < 0 ? -0.2 : 0.2) - Math.PI / 2]}>
+              <capsuleGeometry args={[0.04, 0.24, 4, 8]} />
+              <meshStandardMaterial color={HAIR} />
+            </mesh>
+          ))}
+          {/* nose */}
+          <mesh position={[0, -0.17, 0.95]} scale={[1, 0.8, 0.8]}>
             <sphereGeometry args={[0.065, 14, 14]} />
-            <meshStandardMaterial color={GREEN} emissive={GREEN} emissiveIntensity={0.6} />
+            <meshPhysicalMaterial color="#e6ad86" roughness={0.5} />
           </mesh>
-          {/* antenna with a light on top, tucked behind the headset band */}
-          <mesh position={[0, 0.9, -0.36]} rotation={[-0.3, 0, 0]}>
-            <cylinderGeometry args={[0.025, 0.025, 0.32, 8]} />
-            <meshStandardMaterial color={WHITE} />
+          {/* a confident smirk, higher on one side */}
+          <mesh position={[0.04, -0.4, 0.86]} rotation={[0.12, 0, Math.PI + 0.14]} scale={[1.1, 0.8, 1]}>
+            <torusGeometry args={[0.16, 0.022, 8, 28, Math.PI * 0.8]} />
+            <meshStandardMaterial color="#7a3b2e" />
           </mesh>
-          <mesh position={[0, 1.06, -0.42]}>
-            <sphereGeometry args={[0.085, 16, 16]} />
-            <meshStandardMaterial ref={orb} color={GOLD} emissive={GOLD} emissiveIntensity={1.4} />
-          </mesh>
+          {([-0.6, 0.6] as const).map((x) => (
+            <mesh key={`c${x}`} position={[x, -0.2, 0.74]} rotation={[0, x < 0 ? -0.7 : 0.7, 0]} scale={[1, 0.6, 0.3]}>
+              <sphereGeometry args={[0.15, 16, 16]} />
+              <meshBasicMaterial color="#ff8f9c" transparent opacity={0.3} depthWrite={false} />
+            </mesh>
+          ))}
+          {/* ears */}
+          {([-1.0, 1.0] as const).map((x) => (
+            <mesh key={`e${x}`} position={[x, -0.05, 0]} scale={[0.6, 1, 0.8]}>
+              <sphereGeometry args={[0.2, 16, 16]} />
+              <meshPhysicalMaterial color={SKIN} roughness={0.6} />
+            </mesh>
+          ))}
         </group>
       </group>
     </>
@@ -400,7 +582,7 @@ export default function MascotScene() {
       <Boundary>
         <Canvas
           dpr={[1, 1.75]}
-          camera={{ position: [0, 0.1, 8.2], fov: 30 }}
+          camera={{ position: [0, 0.25, 10.4], fov: 30 }}
           gl={{ alpha: true, antialias: true, powerPreference: "high-performance" }}
           frameloop={frameloop}
           style={{ position: "absolute", inset: 0 }}
