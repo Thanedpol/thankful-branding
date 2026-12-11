@@ -30,9 +30,10 @@ interface Ctl {
 
 const SKIN = "#efc6a1";
 const HAIR = "#17130f";
-const JACKET = "#f7c431";
+const JACKET = "#1d5fd8"; // royal blue body
+const SLEEVE = "#0aa865"; // green sleeves, a colour-blocked bomber
 const TEE = "#f6f8ff";
-const JEANS = "#2f5bb8";
+const JEANS = "#17244f";
 const WHITE = "#f4f7ff";
 const GREEN = "#00bf63";
 const GOLD = "#f5c45e";
@@ -132,7 +133,22 @@ function Mascot({
     outer.holes.push(hole);
     const lensShape = new THREE.Shape();
     roundedRect(lensShape, 0.52, 0.36, 0.1);
+    // A single head, widened toward the jaw so the cute round skull reads firmer.
+    // Normals are left as the sphere's: the change is gentle and this keeps it seamless.
+    const head = new THREE.SphereGeometry(1, 64, 48);
+    const hp = head.attributes.position;
+    for (let i = 0; i < hp.count; i++) {
+      const y = hp.getY(i);
+      if (y < 0) {
+        const k = Math.sin(Math.min(1, -y) * (Math.PI / 2));
+        hp.setX(i, hp.getX(i) * (1 + 0.13 * k));
+        hp.setZ(i, hp.getZ(i) * (1 + 0.03 * k));
+        hp.setY(i, y * (1 + 0.04 * k));
+      }
+    }
+    hp.needsUpdate = true;
     return {
+      head,
       frame: new THREE.ExtrudeGeometry(outer, { depth: 0.04, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 2 }),
       lens: new THREE.ShapeGeometry(lensShape),
       shoe: new RoundedBoxGeometry(0.42, 0.22, 0.64, 4, 0.1),
@@ -304,6 +320,13 @@ function Mascot({
         <mesh geometry={geo.tee} position={[0, -0.5, 0.43]}>
           <meshPhysicalMaterial color={TEE} roughness={0.6} />
         </mesh>
+        {/* green hem band round the bottom of the jacket */}
+        <group position={[0, -0.9, 0]} scale={[1.22, 1, 0.84]}>
+          <mesh rotation={[Math.PI / 2, 0, 0]}>
+            <torusGeometry args={[0.468, 0.05, 12, 48]} />
+            <meshPhysicalMaterial color={SLEEVE} roughness={0.45} clearcoat={0.4} />
+          </mesh>
+        </group>
         {/* zip edges */}
         {([-0.17, 0.17] as const).map((x) => (
           <mesh key={`z${x}`} position={[x, -0.5, 0.44]}>
@@ -319,7 +342,7 @@ function Mascot({
           <group key={`p${x}`} position={[x, -0.32, 0.47]} rotation={[Math.PI / 2, 0, 0]}>
             <mesh>
               <cylinderGeometry args={[0.15, 0.15, 0.11, 28]} />
-              <meshPhysicalMaterial color={GREEN} roughness={0.25} clearcoat={1} emissive={GREEN} emissiveIntensity={0.2} />
+              <meshPhysicalMaterial color={WHITE} roughness={0.25} clearcoat={1} />
             </mesh>
             <mesh position={[0, 0.058, 0]}>
               <cylinderGeometry args={[0.09, 0.09, 0.02, 24]} />
@@ -341,7 +364,7 @@ function Mascot({
           <group key={x} ref={ref} position={[x, -0.28, 0]}>
             <mesh position={[0, -0.22, 0]}>
               <capsuleGeometry args={[0.17, 0.22, 8, 14]} />
-              <meshPhysicalMaterial color={JACKET} roughness={0.55} clearcoat={0.2} />
+              <meshPhysicalMaterial color={SLEEVE} roughness={0.5} clearcoat={0.3} />
             </mesh>
             <mesh position={[0, -0.55, 0]}>
               <sphereGeometry args={[0.19, 20, 20]} />
@@ -352,13 +375,7 @@ function Mascot({
 
         {/* head */}
         <group ref={head} position={[0, 1.0, 0]}>
-          <mesh scale={HEAD}>
-            <sphereGeometry args={[1, 48, 36]} />
-            <meshPhysicalMaterial color={SKIN} roughness={0.55} clearcoat={0.2} clearcoatRoughness={0.5} />
-          </mesh>
-          {/* a firmer jaw and chin keeps the cute round head masculine */}
-          <mesh position={[0, -0.52, -0.06]} scale={[0.84, 0.55, 0.74]}>
-            <sphereGeometry args={[1, 36, 28]} />
+          <mesh geometry={geo.head} scale={HEAD}>
             <meshPhysicalMaterial color={SKIN} roughness={0.55} clearcoat={0.2} clearcoatRoughness={0.5} />
           </mesh>
 
