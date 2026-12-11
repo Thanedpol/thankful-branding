@@ -20,6 +20,10 @@ const EarthScene = dynamic(() => import("./space/EarthScene"), {
   ),
 });
 
+// The brand mascot shares the same three.js chunk; it is purely decorative, so
+// nothing is shown while it loads (and nothing at all if WebGL is missing).
+const MascotScene = dynamic(() => import("./space/MascotScene"), { ssr: false });
+
 /**
  * Space-themed hero: a 3D Earth in golden orbits and the curve of the planet
  * glowing along the bottom edge. The starfield itself is the page-wide
@@ -143,8 +147,12 @@ export default function Hero({ profile }: { profile: SiteProfile | null }) {
         </div>
 
         {/* the solar system */}
-        <div className="order-1 mx-auto w-[min(92vw,440px)] md:order-2 md:w-full md:max-w-[680px]">
+        <div className="relative order-1 mx-auto w-[min(92vw,440px)] md:order-2 md:w-full md:max-w-[680px]">
           <EarthScene />
+          {/* Thankie floats at the lower left of the globe, over its own patch only */}
+          <div className="absolute -left-[3%] top-[44%] z-10 w-[34%] md:w-[30%]">
+            <MascotScene />
+          </div>
         </div>
       </div>
 
