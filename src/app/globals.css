@@ -761,6 +761,9 @@ body {
   .sky-cloud { animation: none; }
 }
 
+/* No graphics card (see useHero3D.ts): hold the sky still */
+[data-gpu="none"] :is(.space-spin, .space-flare, .sky-cloud) { animation: none; }
+
 /* ── YouTube network: links flowing toward the selected series ──────────── */
 @keyframes yt-flow { to { stroke-dashoffset: -2.4; } }
 .yt-flow { stroke-dasharray: 1.2 1.2; animation: yt-flow 1.6s linear infinite; }

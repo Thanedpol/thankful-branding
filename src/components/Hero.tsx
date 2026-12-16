@@ -3,6 +3,7 @@
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import EarthPlaceholder from "./space/EarthPlaceholder";
+import { useAfterLoad, useGpu } from "./space/useHero3D";
 import { useT } from "@/components/providers/AppProvider";
 import { YT_CHANNEL_URL } from "@/lib/youtube";
 import type { SiteProfile } from "@/lib/types";
@@ -11,17 +12,17 @@ const PILLARS = ["AI", "SCIENCE", "BUSINESS", "TECHNOLOGY"];
 
 // three.js only runs in the browser and is heavy; load it after the copy so
 // the headline paints first, with a glowing placeholder in its place.
-const EarthScene = dynamic(() => import("./space/EarthScene"), {
-  ssr: false,
-  loading: () => (
+function EarthLoading() {
+  return (
     <div className="relative aspect-square w-full">
       <EarthPlaceholder />
     </div>
-  ),
-});
+  );
+}
+const EarthScene = dynamic(() => import("./space/EarthScene"), { ssr: false, loading: EarthLoading });
 
 // The brand mascot shares the same three.js chunk; it is purely decorative, so
-// nothing is shown while it loads (and nothing at all if WebGL is missing).
+// it waits until the page has finished loading, and nothing is shown meanwhile.
 const MascotScene = dynamic(() => import("./space/MascotScene"), { ssr: false });
 
 /**
@@ -32,6 +33,8 @@ const MascotScene = dynamic(() => import("./space/MascotScene"), { ssr: false })
  */
 export default function Hero({ profile }: { profile: SiteProfile | null }) {
   const t = useT();
+  const gpu = useGpu();
+  const loaded = useAfterLoad();
   const name = profile?.name ?? "Thank Thanedpol";
 
   return (
@@ -146,12 +149,28 @@ export default function Hero({ profile }: { profile: SiteProfile | null }) {
           </div>
         </div>
 
-        {/* the solar system */}
+        {/* the solar system — still pictures of the same scenes where there is
+            no graphics card to draw them, which also skips the three.js download */}
         <div className="relative order-1 mx-auto w-[min(92vw,440px)] md:order-2 md:w-full md:max-w-[680px]">
-          <EarthScene />
+          {gpu === "checking" && <EarthLoading />}
+          {gpu === "yes" && <EarthScene />}
+          {gpu === "no" && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src="/space/earth-still.webp" alt="" width={1038} height={1038} className="aspect-square w-full" />
+          )}
           {/* Thankie floats at the lower left of the globe, over its own patch only */}
           <div className="absolute -left-[6%] top-[34%] z-10 md:top-[40%] w-[42%] md:w-[36%]">
-            <MascotScene />
+            {gpu === "yes" && loaded && <MascotScene />}
+            {gpu === "no" && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src="/space/thankie-still.webp"
+                alt="Thankie มาสคอตของ Thankful"
+                width={373}
+                height={498}
+                className="aspect-[3/4] w-full"
+              />
+            )}
           </div>
         </div>
       </div>

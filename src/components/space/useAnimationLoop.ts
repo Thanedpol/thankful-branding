@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, type RefObject } from "react";
+import { detectGpu } from "./useHero3D";
 
 /**
  * Drive a canvas animation that only spends CPU while someone can see it:
  * paused when the element scrolls offscreen or the tab is hidden, and reduced
- * to a single still frame for visitors who asked for less motion.
+ * to a single still frame for visitors who asked for less motion or whose
+ * browser has no graphics card to draw with.
  *
  * `setup` runs once on mount and returns the per-frame callback — which gets
  * seconds since the last frame and since start — plus an optional `dispose`
@@ -29,7 +31,7 @@ export function useAnimationLoop(
     const { frame, dispose } = scene;
 
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduced) {
+    if (reduced || detectGpu() === "no") {
       frame(0, 0);
       return dispose;
     }

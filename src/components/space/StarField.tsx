@@ -65,8 +65,6 @@ export default function StarField({ className = "", quiet = false }: { className
       });
     };
     resize();
-    const ro = new ResizeObserver(resize);
-    ro.observe(canvas);
 
     const frame = (dt: number, t: number) => {
       ctx.clearRect(0, 0, w, h);
@@ -121,6 +119,12 @@ export default function StarField({ className = "", quiet = false }: { className
         ctx.stroke();
       }
     };
+    // Resizing wipes the canvas, so redraw at once: a still sky has no next frame.
+    const ro = new ResizeObserver(() => {
+      resize();
+      frame(0, 0);
+    });
+    ro.observe(canvas);
     return { frame, dispose: () => ro.disconnect() };
   }, [quiet]);
 
