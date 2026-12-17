@@ -54,6 +54,8 @@ export const CREDENTIALS: { name: string; by: string }[] = [
   { name: "The Magic of AI Presentation", by: "SolutionsImpact" },
   { name: "AI Marketing Studio", by: "SolutionsImpact" },
   { name: "AI Automation Business", by: "SolutionsImpact" },
+  { name: "ThAI Passport — Generative AI และ ChatGPT ทำงานอย่างไร", by: "BDE" },
+  { name: "ThAI Passport — การบริหารสู่องค์กรที่พร้อมเปลี่ยนแปลงด้วย AI", by: "BDE" },
 ];
 
 const KNOWS_ABOUT = [
