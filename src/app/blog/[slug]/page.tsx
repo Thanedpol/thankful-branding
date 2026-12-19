@@ -10,6 +10,7 @@ import JsonLd from "@/components/JsonLd";
 import BlogViewTracker from "@/components/BlogViewTracker";
 import RelatedPosts from "@/components/RelatedPosts";
 import LatestNews from "@/components/LatestNews";
+import DonateBox from "@/components/DonateBox";
 import { LocalizedTitle, LocalizedExcerpt, LocalizedBody } from "@/components/BlogLocalized";
 import { blogPostingJsonLd } from "@/lib/seo";
 import { createClient } from "@/lib/supabase/server";
@@ -388,7 +389,11 @@ function PublishedPost({
             ))}
           </article>
 
-          <LatestNews posts={latest} />
+          {/* Side rail: Donate scrolls away with the page, Latest News stays sticky. */}
+          <div className="space-y-6">
+            <DonateBox />
+            <LatestNews posts={latest} />
+          </div>
         </div>
 
         <RelatedPosts posts={related} />
