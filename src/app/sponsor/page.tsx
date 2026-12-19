@@ -23,7 +23,40 @@ export const revalidate = 3600;
 
 const TITLE = "เปิดรับสปอนเซอร์ — Media Kit ของ Thankful (Thank Thanedpol)";
 const DESCRIPTION =
-  "ช่อง Thankful ของ Thank Thanedpol เปิดรับสปอนเซอร์ สรุปงาน Event ที่มีเรื่อง AI เริ่มต้น 5,000 บาท และคลิปสรุปแอปฯ หรือ Platform ที่มี AI เริ่มต้น 2,000 บาทต่อคลิป พร้อมตัวเลขผู้ติดตามและยอดวิวจริง";
+  "ช่อง Thankful ของ Thank Thanedpol เปิดรับสปอนเซอร์ที่เป็นบริษัทไทยหรือบริษัทที่เปิดในไทย สรุปงาน Event ที่มีเรื่อง AI เริ่มต้น 5,000 บาท และคลิปสรุปแอปฯ หรือ Platform ที่มี AI เริ่มต้น 2,000 บาทต่อคลิป พร้อมตัวเลขผู้ติดตามและยอดวิวจริง";
+
+// Who can sponsor: Thai companies, or foreign companies with an entity in Thailand.
+const ELIGIBILITY =
+  "สปอนเซอร์ต้องเป็นบริษัทที่จดทะเบียนในประเทศไทย หรือบริษัทต่างชาติที่มีบริษัทลูก สาขา หรือสำนักงานในไทย บริษัทที่ไม่มีที่ตั้งในไทย ยังไม่เปิดรับ";
+
+// What sponsored work discloses, what needs the sponsor's agreement, and what stays private.
+const DISCLOSURE: { title: string; items: string[] }[] = [
+  {
+    title: "บอกคนดูทุกครั้ง",
+    items: [
+      "เป็นงานที่ได้รับการสนับสนุน ทั้งในคลิป คำอธิบาย และติ๊กโปรโมทแบบชำระเงินในแพลตฟอร์ม",
+      "ชื่อบริษัทหรือแบรนด์ที่สนับสนุน",
+      "ข้อดีและข้อจำกัดที่เจอจากการใช้จริง",
+    ],
+  },
+  {
+    title: "เปิดเผยเมื่อตกลงกัน",
+    items: [
+      "โลโก้ ลิงก์ และโค้ดส่วนลด",
+      "ฟีเจอร์ ราคา หรือข่าวที่ยังไม่ประกาศ เผยแพร่ตามวันที่สปอนเซอร์กำหนด",
+      "ภาพ Session สไลด์ และบูธในงาน เฉพาะส่วนที่ผู้จัดให้ถ่าย",
+      "ชื่อและภาพของ Speaker หรือพนักงาน",
+    ],
+  },
+  {
+    title: "ไม่เปิดเผย",
+    items: [
+      "ค่าตอบแทนและเงื่อนไขในใบเสนอราคา",
+      "ข้อมูลภายในที่ได้รับระหว่างทำงาน",
+      "ชื่อ เบอร์โทร และอีเมลของทีมที่ติดต่อ",
+    ],
+  },
+];
 
 // Win-win framing: what a sponsor can offer, and what they get back.
 const WIN_GIVE: [string, string][] = [
@@ -114,8 +147,8 @@ const WHY = [
 ];
 
 const STEPS = [
-  ["ส่งรายละเอียด", "ทาง Messenger (แนะนำ) หรืออีเมล: งานหรือสินค้าคืออะไร อยากให้คนดูรู้อะไร และวันที่ต้องการ ก่อนส่งรายละเอียด สอบถามเพิ่มเติมได้"],
-  ["รับใบเสนอราคา", "ระบุชิ้นงาน ช่องทางที่ลง และราคา ตกลงกันก่อนเริ่มงาน"],
+  ["ส่งรายละเอียด", "ทาง Messenger (แนะนำ) หรืออีเมล: ชื่อบริษัทที่จดทะเบียนในไทย งานหรือสินค้าคืออะไร อยากให้คนดูรู้อะไร และวันที่ต้องการ ก่อนส่งรายละเอียด สอบถามเพิ่มเติมได้"],
+  ["รับใบเสนอราคา", "ระบุชิ้นงาน ช่องทางที่ลง ราคา และข้อมูลที่เปิดเผยได้ ตกลงกันก่อนเริ่มงาน"],
   ["ผลิตและเผยแพร่", "ลงในช่องทางที่ตกลงกัน พร้อมบอกคนดูว่าเป็นงานที่ได้รับการสนับสนุน"],
 ];
 
@@ -204,7 +237,8 @@ export default async function SponsorPage() {
           </p>
           <p lang="en" className="mt-4 leading-relaxed text-muted">
             Thai-language AI and business news creator. Sponsored event recaps and app or platform explainers for a
-            Thai audience interested in AI, business and technology.
+            Thai audience interested in AI, business and technology. Open only to Thai companies and companies
+            operating in Thailand.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <a href="#contact" className="btn-neon">
@@ -214,6 +248,13 @@ export default async function SponsorPage() {
               ดูตัวอย่างผลงาน
             </Link>
           </div>
+
+          <section aria-labelledby="eligibility-h" className="mt-10 rounded-2xl border border-cyan/30 p-6">
+            <h2 id="eligibility-h" className="font-display text-xl font-bold text-ink">
+              รับเฉพาะบริษัทไทย หรือบริษัทที่เปิดในไทย
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-ink/90">{ELIGIBILITY}</p>
+          </section>
 
           <h2 className="mt-14 font-display text-2xl font-bold text-ink">ร่วมงานกันแบบ Win-Win</h2>
           <p className="mt-2 text-sm leading-relaxed text-muted">
@@ -364,8 +405,28 @@ export default async function SponsorPage() {
             ))}
           </ol>
 
+          <h2 className="mt-12 font-display text-2xl font-bold text-ink">ข้อมูลอะไรเปิดเผยได้บ้าง</h2>
+          <ul className="mt-4 grid gap-3 sm:grid-cols-3">
+            {DISCLOSURE.map((d) => (
+              <li key={d.title} className="rounded-xl border border-line/10 p-5">
+                <h3 className="font-display text-base font-bold leading-snug text-ink">{d.title}</h3>
+                <ul className="mt-3 space-y-2">
+                  {d.items.map((item) => (
+                    <li key={item} className="text-sm leading-relaxed text-muted">
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-4 text-sm leading-relaxed text-muted">
+            ส่วนที่ต้องตกลงกัน ระบุไว้ในใบเสนอราคาก่อนเริ่มงาน ถ้าไม่ได้ระบุ จะไม่เปิดเผย
+          </p>
+
           <h2 className="mt-12 font-display text-2xl font-bold text-ink">กติกาที่ยึดเสมอ</h2>
           <ul className="mt-4 list-disc space-y-2 pl-5 text-sm leading-relaxed text-muted">
+            <li>รับเฉพาะสปอนเซอร์ที่เป็นบริษัทไทย หรือบริษัทต่างชาติที่มีบริษัทลูก สาขา หรือสำนักงานในไทย</li>
             <li>ทุกงานที่ได้รับการสนับสนุน บอกคนดูชัดเจน ทั้งในคลิปและคำอธิบาย และติ๊ก “มีการโปรโมทแบบชำระเงิน” ในแพลตฟอร์ม</li>
             <li>เล่าตามจริง รวมถึงข้อจำกัดของสินค้า เพราะความน่าเชื่อถือคือสิ่งที่ทำให้คนดูฟัง</li>
           </ul>
