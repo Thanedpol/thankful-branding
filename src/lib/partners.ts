@@ -19,6 +19,7 @@ export type Partner = {
 export const PARTNERS: Partner[] = [
   { name: "Future Trends", logo: "/partners/future-trends.png", dark: true },
   { name: "Amarin TV", logo: "/partners/amarin-tv.svg" },
+  { name: "Spotlight", logo: "/partners/spotlight.png", dark: true },
   { name: "AIRova for Business", logo: "/partners/airova.svg" },
   { name: "Priceza", logo: "/partners/priceza.svg" },
   { name: "Techsauce", logo: "/partners/techsauce.png" },
