@@ -23,7 +23,7 @@ export const PARTNERS: Partner[] = [
   { name: "Priceza", logo: "/partners/priceza.svg" },
   { name: "Techsauce", logo: "/partners/techsauce.png" },
   { name: "MarTech Expo", logo: "/partners/martech-expo.png", dark: true },
-  { name: "Claude Thailand Community", logo: null },
+  { name: "Claude Thailand Community", logo: "/partners/claude-thailand-community.png" },
   { name: "Synapes", logo: "/partners/synapes.png" },
   { name: "KBTG", logo: "/partners/kbtg.svg", dark: true },
   { name: "Show No Limit", logo: "/partners/show-no-limit.png", dark: true },
