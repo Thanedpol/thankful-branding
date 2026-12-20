@@ -11,6 +11,8 @@ import JsonLd from "@/components/JsonLd";
 import FaqSection from "@/components/FaqSection";
 import SeriesCompare from "@/components/SeriesCompare";
 import FollowSection from "@/components/FollowSection";
+import PartnerLogos from "@/components/PartnerLogos";
+import T from "@/components/T";
 import { seriesPassage, blogPassage } from "@/lib/passages";
 import {
   personJsonLd,
@@ -105,6 +107,13 @@ export default async function HomePage() {
         <FollowSection />
         <SeriesCompare series={feeds.series} intro={seriesPassage(feeds.series)} />
         <About profile={profile} whoIs={WHO_IS} />
+        <section id="partners" aria-labelledby="partners-heading" className="section-pad scroll-mt-20 !pt-0">
+          <p className="eyebrow"><T k="partners.eyebrow" /></p>
+          <h2 id="partners-heading" className="font-display text-2xl font-bold text-ink md:text-3xl">
+            <T k="partners.heading" />
+          </h2>
+          <PartnerLogos className="mt-6 max-w-5xl" />
+        </section>
         <PortfolioSection
           items={portfolios}
           cvThUrl={profile?.cv_th_url}

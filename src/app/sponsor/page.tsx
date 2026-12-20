@@ -7,6 +7,7 @@ import { SITE_URL, PERSON_ID, breadcrumbJsonLd, jsonLdGraph } from "@/lib/seo";
 import { YT_CHANNEL_URL, SERIES } from "@/lib/youtube";
 import FollowLinks from "@/components/FollowLinks";
 import EmailActions from "@/components/EmailActions";
+import PartnerLogos from "@/components/PartnerLogos";
 import { SOCIAL_SNAPSHOT, YT_SNAPSHOT, YOUTUBE_STUDIO, YT_PERIOD, EVENTS_COVERED, type Stat } from "@/lib/sponsor";
 import { getYouTubeChannelStats } from "@/lib/youtube-stats";
 import { createPublicClient } from "@/lib/supabase/public";
@@ -301,6 +302,9 @@ export default async function SponsorPage() {
               </li>
             ))}
           </ul>
+
+          <h2 className="mt-12 font-display text-2xl font-bold text-ink">องค์กรที่เคยทำงานด้วย</h2>
+          <PartnerLogos className="mt-4" />
 
           <h2 className="mt-12 font-display text-2xl font-bold text-ink">ผู้ติดตาม</h2>
           <StatGrid stats={audience} />
