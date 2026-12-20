@@ -14,6 +14,10 @@ import { createPublicClient } from "@/lib/supabase/public";
 import { isSupabaseConfigured, demoProfile } from "@/lib/demo-data";
 import type { SiteProfile } from "@/lib/types";
 
+/** "ขอใบเสนอราคา" button on both price cards. Off for now at the owner's
+ *  request; set to true to bring it back. */
+const SHOW_QUOTE_BUTTON = false;
+
 /**
  * Sponsor / media kit page: who the audience is, real dated numbers, the
  * services with starting prices, how a sponsored job works, and contact.
@@ -348,14 +352,16 @@ export default async function SponsorPage() {
                   ))}
                 </ul>
 
-                <a
-                  href={MESSENGER_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="btn-neon mt-5 w-full justify-center"
-                >
-                  ขอใบเสนอราคา ↗
-                </a>
+                {SHOW_QUOTE_BUTTON && (
+                  <a
+                    href={MESSENGER_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn-neon mt-5 w-full justify-center"
+                  >
+                    ขอใบเสนอราคา ↗
+                  </a>
+                )}
 
                 <ul className="mt-6 space-y-3 text-sm">
                   {s.included.map((line) => (
