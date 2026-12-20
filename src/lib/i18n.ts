@@ -140,7 +140,7 @@ export const dict: Record<Locale, Dict> = {
     "faq.eyebrow": "// คำถามที่พบบ่อย",
     "faq.heading": "คำถามที่พบบ่อย",
     "partners.eyebrow": "// เคยร่วมงาน",
-    "partners.heading": "องค์กรที่เคยทำงานด้วย",
+    "partners.heading": "องค์กรที่เคยร่วมงานด้วย",
     "follow.eyebrow": "// ติดตาม",
     "follow.heading": "ช่องทางติดตาม",
     "follow.sub": "ถ้าคลิปของ Thankful ช่วยให้คุณเข้าใจ AI มากขึ้น ฝากกดถูกใจ และกดติดตามช่องทางที่คุณใช้ได้เลยครับ แค่นี้ก็ช่วยให้คลิปไปถึงคนอื่นได้มากขึ้นแล้ว",
