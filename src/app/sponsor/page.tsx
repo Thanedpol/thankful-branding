@@ -307,7 +307,7 @@ export default async function SponsorPage() {
             ))}
           </ul>
 
-          <h2 className="mt-12 font-display text-2xl font-bold text-ink">องค์กรที่เคยทำงานด้วย</h2>
+          <h2 className="mt-12 font-display text-2xl font-bold text-ink">องค์กรที่เคยร่วมงานด้วย</h2>
           <PartnerLogos className="mt-4" />
 
           <h2 className="mt-12 font-display text-2xl font-bold text-ink">ผู้ติดตาม</h2>

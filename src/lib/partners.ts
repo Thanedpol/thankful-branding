@@ -35,4 +35,5 @@ export const PARTNERS: Partner[] = [
   { name: "PEAK", logo: "/partners/peak.svg" },
   { name: "CP Group", logo: "/partners/cp-group.svg" },
   { name: "True Corporation", logo: "/partners/true-corporation.png" },
+  { name: "Content Shifu", logo: "/partners/content-shifu.svg" },
 ];
