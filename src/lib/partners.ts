@@ -31,6 +31,7 @@ export const PARTNERS: Partner[] = [
   { name: "Global AI Community", logo: "/partners/global-ai-community.svg" },
   { name: "FutureSkill", logo: "/partners/futureskill.png" },
   { name: "Creative Talk", logo: "/partners/creative-talk.png" },
-  { name: "YEAH", logo: null },
   { name: "PEAK", logo: "/partners/peak.svg" },
+  { name: "CP Group", logo: "/partners/cp-group.svg" },
+  { name: "True Corporation", logo: "/partners/true-corporation.png" },
 ];
