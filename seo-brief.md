@@ -19,6 +19,7 @@ Source of the audit: Rainmojo report "Thankful 3.pdf" (14 พ.ย. 2569, registr
 - Tone: clear, friendly expert; no hype.
 - Primary KPI + target + deadline (confirmed goal, target `assumed`): AI assistants name and describe Thank correctly, plus more hire inquiries and blog readers. Measure: correct-answer rate on the prompt sample below, hire emails per month, blog views (own `blog_views` table). Target and deadline: `assumed` — re-check at 90 days (2027-02-15).
 - Target platforms (priority order, `assumed`): Google (Search + AI Overviews), ChatGPT, Gemini, Perplexity, Claude, Copilot.
+- Tracked keywords and prompts: see `seo-keywords.md` (2026-12-21), which replaces the assumed seed lists below.
 - Seed keywords / prompts (BOFU, `assumed`):
   - "Influencer สาย AI", "จ้าง Influencer สาย AI", "จ้างรีวิวแอป AI", "Thank Thanedpol รับงาน"
 - Seed keywords / prompts (MOFU/TOFU, `assumed`):

@@ -162,7 +162,7 @@ export async function generateMetadata({
       description: p.excerpt ?? undefined,
       type: "article",
       url: `/blog/${slug}`,
-      siteName: "Thank Thanedpol",
+      siteName: "Thankful",
       locale: "th_TH",
       publishedTime: p.published_at ?? undefined,
       authors: ["Thank Thanedpol"],

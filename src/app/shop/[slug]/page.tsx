@@ -36,7 +36,7 @@ export async function generateMetadata({
       description,
       type: "website",
       url: `/shop/${slug}`,
-      siteName: "Thank Thanedpol",
+      siteName: "Thankful",
       locale: "th_TH",
       images: p.cover_image_url ? [p.cover_image_url] : undefined,
     },

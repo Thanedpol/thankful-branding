@@ -8,7 +8,7 @@ export const SITE_URL = (
 ).replace(/\/$/, "");
 
 const NAME = "Thank Thanedpol";
-export const SITE_TITLE = "Thank Thanedpol — Influencer สาย AI อัปเดตข่าว AI รีวิว AI";
+export const SITE_TITLE = "Thankful — Influencer สาย AI อัปเดตข่าว AI รีวิว AI | Thank Thanedpol";
 const ALT_NAME = "Thanedpol Dechaduangsakul";
 /** The Thai spelling, stated outright. Without it, search and answer engines
  *  transliterate "Thanedpol" themselves and get it wrong (Google's AI Overview
@@ -128,8 +128,9 @@ export function websiteJsonLd() {
     "@context": "https://schema.org",
     "@type": "WebSite",
     "@id": WEBSITE_ID,
-    name: `${NAME} — Portfolio & Blog`,
-    alternateName: [BRAND, "Thankful Branding"],
+    // Google shows this as the site name in results.
+    name: BRAND,
+    alternateName: ["Thankful Branding", NAME],
     url: SITE_URL,
     inLanguage: ["th", "en", "zh"],
     description: SITE_DESCRIPTION,
@@ -229,6 +230,10 @@ export const FAQ_ITEMS: { q: string; a: string }[] = [
   {
     q: "Thank Thanedpol คือใคร?",
     a: "Thank Thanedpol คือคุณแต้ง ธเนศพล เดชาดวงสกุล (Thanedpol Dechaduangsakul) Influencer สาย AI ที่อัปเดตข่าว AI และรีวิว AI ทั้งไทยและต่างประเทศ เป็นภาษาไทยที่เข้าใจง่ายและนำไปใช้ได้จริง ทำช่อง YouTube ชื่อ Thankful (@Thankful2026) และเป็นทีมข่าวเทคโนโลยีและ AI ของ Insightist AI Transformation Thailand",
+  },
+  {
+    q: "Thankful คืออะไร?",
+    a: "Thankful คือช่องเล่าข่าว AI และรีวิว AI ภาษาไทยของคุณแต้ง Thank Thanedpol ดูคลิปได้ที่ YouTube (@Thankful2026) และ TikTok (@thankful63) ส่วนเว็บ thankful-branding.vercel.app เป็นเว็บของช่องเดียวกัน รวมบทความข่าว AI คลัง AI และข้อมูลติดต่องาน",
   },
   {
     q: "Influencer สาย AI ของช่อง Thankful ทำอะไรบ้าง?",

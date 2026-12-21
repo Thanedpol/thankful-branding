@@ -10,7 +10,7 @@ import "./globals.css";
 import { AppProvider } from "@/components/providers/AppProvider";
 import SiteBackdrop from "@/components/space/SiteBackdrop";
 import { hasPublishedProducts } from "@/lib/shop-flag";
-import { SITE_URL, SITE_NAME, SITE_DESCRIPTION, SITE_TITLE } from "@/lib/seo";
+import { SITE_URL, SITE_NAME, SITE_DESCRIPTION, SITE_TITLE, BRAND } from "@/lib/seo";
 
 const spaceGrotesk = Space_Grotesk({
   subsets: ["latin"],
@@ -50,7 +50,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: SITE_TITLE,
   description: SITE_DESCRIPTION,
-  applicationName: SITE_NAME,
+  applicationName: BRAND,
   keywords: [
     "AI",
     "ปัญญาประดิษฐ์",
@@ -62,6 +62,7 @@ export const metadata: Metadata = {
     "technology",
     "วิทยาศาสตร์",
     "science",
+    "Thankful",
     "Thank Thanedpol",
     "Influencer สาย AI",
     "อินฟลูเอนเซอร์สาย AI",
@@ -97,7 +98,7 @@ export const metadata: Metadata = {
   },
   openGraph: {
     type: "website",
-    siteName: SITE_NAME,
+    siteName: BRAND,
     title: SITE_TITLE,
     description: SITE_DESCRIPTION,
     url: SITE_URL,
