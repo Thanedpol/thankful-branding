@@ -23,6 +23,7 @@ export const AI_CATEGORIES = [
   { id: "business", label: "ธุรกิจ / บริการลูกค้า" },
   { id: "pro", label: "กฎหมาย / การแพทย์" },
   { id: "dev", label: "โมเดล / API" },
+  { id: "games", label: "เกม" },
 ] as const;
 
 export type AiCategory = (typeof AI_CATEGORIES)[number]["id"];
@@ -110,9 +111,9 @@ export const AI_TOOLS: AiTool[] = [
     "บันทึกเทรด MT5 อัตโนมัติ แล้วสรุปให้เป็นภาษาคน", "trading journal เทรด forex"),
   th("OtterEng", "https://ottereng.online", "แชร์ในกลุ่ม Claude Thailand Community", ["apps"],
     "ซ้อมสอบ TOEIC ฟรี จับเวลาจริง มีเฉลยภาษาไทย", "ภาษาอังกฤษ เรียน สอบ mock toeic"),
-  th("AI GAME TH", "https://aigameth.com", "AI GAME TH", ["apps", "code"],
+  th("AI GAME TH", "https://aigameth.com", "AI GAME TH", ["games", "apps", "code"],
     "รวมเกมบนเว็บที่สร้างด้วย AI จากคนไทย เล่นและแชร์เกมได้", "เกม game aigameth"),
-  th("เกมดีดลูกแก้ว 3D", "https://mini-gameball.github.io/-/", "แชร์ในกลุ่ม Claude Thailand Community", ["apps"],
+  th("เกมดีดลูกแก้ว 3D", "https://mini-gameball.github.io/-/", "แชร์ในกลุ่ม Claude Thailand Community", ["games", "apps"],
     "การละเล่นดีดลูกแก้วลานดินไทยแบบ 3 มิติ เล่นกับเพื่อนได้", "เกม game ของเล่นไทย"),
   th("Plants", "https://www.plants.work", "Plants", ["apps", "business"],
     "แพลตฟอร์มเติบโตในอาชีพ หางาน คอร์ส และเมนทอร์ มี AI ให้คำปรึกษา", "สมัครงาน career หางาน"),
