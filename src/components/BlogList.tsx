@@ -223,7 +223,9 @@ export default function BlogList({
 
   const goToPage = (n: number) => {
     setPage(n);
-    topRef.current?.scrollIntoView({ block: "start" });
+    // Instant: the page is long, and a smooth scroll can be cut short by the
+    // re-render and the address change that follow.
+    topRef.current?.scrollIntoView({ block: "start", behavior: "instant" });
   };
 
   if (posts.length === 0) {

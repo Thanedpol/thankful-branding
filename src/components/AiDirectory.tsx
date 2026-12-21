@@ -120,7 +120,9 @@ export default function AiDirectory({ tools }: { tools: AiTool[] }) {
   const current = Math.min(page, pageCount);
   const goToPage = (n: number) => {
     setPage(n);
-    results.current?.scrollIntoView({ block: "start" });
+    // Instant: the page is long, and a smooth scroll can be cut short by the
+    // re-render and the address change that follow.
+    results.current?.scrollIntoView({ block: "start", behavior: "instant" });
   };
 
   const filtered = query.trim() !== "" || origin !== "all" || cat !== null;
