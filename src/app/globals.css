@@ -485,6 +485,23 @@ body {
   cursor: col-resize;
 }
 
+/* ── Charts and diagrams run from pasted code (lib/viz.ts) ─────────────────*/
+.blog-viz-frame { min-height: 80px; overflow: hidden; border-radius: 0.75rem; border: 1px solid rgb(var(--line) / 0.15); }
+.blog-viz-frame iframe { display: block; width: 100%; border: 0; color-scheme: light; }
+.prose-cyber .blog-viz .blog-viz-title { margin: 0 0 0.75rem; font-family: theme("fontFamily.display"); font-weight: 600; font-size: 1.1em; line-height: 1.5; color: rgb(var(--text)); }
+.prose-cyber .blog-viz figcaption { margin-top: 0.85rem; text-align: left; font-size: 1em; color: rgb(var(--text) / 0.85); }
+.prose-cyber .blog-viz :is(.blog-viz-summary, .blog-viz-source) { margin: 0.6rem 0; line-height: 1.7; }
+.prose-cyber .blog-viz .blog-viz-source { font-size: 0.875em; color: rgb(var(--muted)); }
+.prose-cyber .blog-viz-data > summary { cursor: pointer; padding: 0.35rem 0; font-size: 0.9em; color: rgb(var(--accent)); }
+.prose-cyber .blog-viz-data table { margin: 0.6rem 0 1rem; }
+.prose-cyber .blog-viz-data :is(th, td):not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
+.blog-viz-editing { cursor: grab; }
+.blog-viz-editing iframe { pointer-events: none; }
+.blog-viz-editing.ProseMirror-selectednode .blog-viz-frame { outline: 2px solid rgb(var(--accent)); }
+.blog-viz-bar { display: flex; gap: 0.5rem; margin-top: 0.5rem; }
+.blog-viz-bar button { border: 1px solid rgb(var(--line) / 0.25); border-radius: 0.5rem; padding: 0.3rem 0.75rem; font-size: 0.8rem; color: rgb(var(--text) / 0.85); }
+.blog-viz-bar button:hover { border-color: rgb(var(--accent)); color: rgb(var(--accent)); }
+
 /* ── Embeds (video / social) ───────────────────────────────────────────────*/
 .prose-cyber .blog-embed {
   margin: 1.75rem auto;

@@ -60,6 +60,15 @@ export async function translateFields(
 ): Promise<TranslatableFields> {
   const client = new Anthropic(); // reads ANTHROPIC_API_KEY
 
+  // A chart's code can be hundreds of kilobytes of base64: send a short stand-in
+  // and put the code back afterwards. Its title, summary and table are text and
+  // do get translated.
+  const codes: string[] = [];
+  const slim = {
+    ...src,
+    body: src.body.replace(/data-code="([^"]*)"/g, (_, code) => `data-code="viz-${codes.push(code) - 1}"`),
+  };
+
   const message = await client.messages.create({
     model: "claude-opus-4-8",
     max_tokens: 32000,
@@ -70,7 +79,7 @@ export async function translateFields(
       {
         role: "user",
         content: `Translate these blog fields. Respond with the translated JSON object:\n${JSON.stringify(
-          src
+          slim
         )}`,
       },
     ],
@@ -85,6 +94,6 @@ export async function translateFields(
   return {
     title: parsed.title ?? "",
     excerpt: parsed.excerpt ?? "",
-    body: parsed.body ?? "",
+    body: (parsed.body ?? "").replace(/data-code="viz-(\d+)"/g, (_, i) => `data-code="${codes[Number(i)] ?? ""}"`),
   };
 }

@@ -20,7 +20,7 @@ export function htmlToText(html: string): string {
     .replace(/<h([1-6])[^>]*>([\s\S]*?)<\/h\1>/gi, (_, n, t) => `\n\n${"#".repeat(Math.min(6, Number(n) + 1))} ${t}\n\n`)
     .replace(/<li[^>]*>/gi, "\n- ")
     .replace(/<(br)\s*\/?>/gi, "\n")
-    .replace(/<\/(p|div|figure|figcaption|blockquote|tr|ul|ol|table)>/gi, "\n\n")
+    .replace(/<\/(p|div|figure|figcaption|summary|blockquote|tr|ul|ol|table)>/gi, "\n\n")
     .replace(/<\/t[dh]>/gi, " | ")
     .replace(/<a[^>]*href="(https?:[^"]+)"[^>]*>([\s\S]*?)<\/a>/gi, "[$2]($1)")
     .replace(/<[^>]+>/g, "")

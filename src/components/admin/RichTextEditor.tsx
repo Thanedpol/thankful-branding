@@ -9,6 +9,9 @@ import { TableKit } from "@tiptap/extension-table";
 import { Figure } from "./figure-extension";
 import { Gallery } from "./gallery-extension";
 import { Embed } from "./embed-extension";
+import { Viz, type VizAttrs } from "./viz-extension";
+import VizDialog from "./VizDialog";
+import { detectKind } from "@/lib/viz";
 import { parseEmbed } from "@/lib/embed";
 import { compressImage } from "@/lib/compress-image";
 import { uploadDirect } from "@/lib/upload-direct";
@@ -25,6 +28,27 @@ interface Props {
   defaultValue?: string;
   /** Called with the HTML whenever it changes (for state-based forms). */
   onChange?: (html: string) => void;
+  /** Offer charts and diagrams from code. Only where the public page runs them
+   *  (blog articles); elsewhere the chart would stay blank. */
+  viz?: boolean;
+}
+
+/** The chart dialog: what it edits, and where the result goes. */
+interface VizDraft {
+  pos?: number;
+  editing?: VizAttrs;
+  code?: string;
+  file?: File;
+}
+
+/** Pasted plain text that is a whole page, an SVG or a Mermaid diagram. */
+function codeToDraw(text: string): boolean {
+  const t = text.trim();
+  if (/^(?:<!doctype html|<html[\s>])/i.test(t)) return true;
+  if (/^```(?:mermaid|html|svg)\b/i.test(t)) return detectKind(t) !== null;
+  // Mermaid needs more than its opening word, so ordinary sentences stay text.
+  const kind = detectKind(t);
+  return kind === "svg" || (kind === "mermaid" && t.includes("\n"));
 }
 
 /**
@@ -136,7 +160,8 @@ function htmlFromDataTransfer(dt: DataTransfer | null): File | null {
  * optional caption — placed as blocks between paragraphs. Outputs clean HTML
  * into a hidden input so the saveBlog server action keeps reading `body`.
  */
-export default function RichTextEditor({ name, defaultValue = "", onChange }: Props) {
+export default function RichTextEditor({ name, defaultValue = "", onChange, viz = false }: Props) {
+  const [vizDraft, setVizDraft] = useState<VizDraft | null>(null);
   // The hidden <input name={name}> that carries the body into the form. We
   // write the editor HTML straight to its DOM value (via this ref) on every
   // change — synchronously — instead of routing it through async React state.
@@ -144,6 +169,14 @@ export default function RichTextEditor({ name, defaultValue = "", onChange }: Pr
   // same moment the user taps Publish, and an async state update loses that
   // race, submitting an empty/stale body. A direct DOM write can't.
   const hiddenRef = useRef<HTMLInputElement>(null);
+  // What that input holds. React writes `defaultValue` back into a hidden input
+  // on every re-render, so it must always be given the latest HTML: with the
+  // original body there, any re-render silently undid the edits.
+  const latestHtml = useRef(defaultValue);
+  const syncHidden = (h: string) => {
+    latestHtml.current = h;
+    if (hiddenRef.current) hiddenRef.current.value = h;
+  };
   const [, setTick] = useState(0); // refresh toolbar active states on selection
   const [uploading, setUploading] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -414,6 +447,7 @@ export default function RichTextEditor({ name, defaultValue = "", onChange }: Pr
       Figure,
       Gallery,
       Embed,
+      ...(viz ? [Viz.configure({ onEdit: (pos, attrs) => setVizDraft({ pos, editing: attrs }) })] : []),
       TableKit.configure({
         table: { resizable: true, HTMLAttributes: { class: "blog-table" } },
       }),
@@ -426,12 +460,12 @@ export default function RichTextEditor({ name, defaultValue = "", onChange }: Pr
     onCreate: ({ editor }) => {
       editorRef.current = editor;
       const h = editor.getHTML();
-      if (hiddenRef.current) hiddenRef.current.value = h;
+      syncHidden(h);
       onChangeRef.current?.(h);
     },
     onUpdate: ({ editor }) => {
       const h = editor.getHTML();
-      if (hiddenRef.current) hiddenRef.current.value = h;
+      syncHidden(h);
       onChangeRef.current?.(h);
     },
     onSelectionUpdate: () => setTick((n) => n + 1),
@@ -442,8 +476,14 @@ export default function RichTextEditor({ name, defaultValue = "", onChange }: Pr
       // Paste (Ctrl+V) or drag-drop an image file → upload it and insert, just
       // like the toolbar button. Covers screenshots and copy-image from the web,
       // which otherwise paste as nothing. Non-image pastes fall through.
-      handlePaste: (_view, event) => {
+      handlePaste: (view, event) => {
         const img = imageFromDataTransfer(event.clipboardData);
+        const plain = event.clipboardData?.getData("text/plain") ?? "";
+        if (!img && viz && codeToDraw(plain)) {
+          event.preventDefault();
+          setVizDraft({ code: plain, pos: view.state.selection.from });
+          return true;
+        }
         if (!img) return false;
         event.preventDefault();
         uploadImage(img);
@@ -462,7 +502,12 @@ export default function RichTextEditor({ name, defaultValue = "", onChange }: Pr
         const html = htmlFromDataTransfer(event.dataTransfer);
         if (html) {
           event.preventDefault();
-          importHtml(html, pos);
+          // A page that draws something opens the chart dialog, which can still
+          // bring in just the text.
+          html.text().then((t) => {
+            if (viz && /<(?:script|canvas|svg)\b/i.test(t)) setVizDraft({ code: t, pos, file: html });
+            else importHtml(html, pos);
+          });
           return true;
         }
         return false;
@@ -512,7 +557,7 @@ export default function RichTextEditor({ name, defaultValue = "", onChange }: Pr
     // the hidden input holds the very latest HTML before the form is read.
     const onBlur = () => {
       const h = editor.getHTML();
-      if (hiddenRef.current) hiddenRef.current.value = h;
+      syncHidden(h);
       // Also push the final HTML into state-based forms (e.g. the collections
       // sub-session editor), so content typed right before clicking Save isn't
       // lost to an uncommitted async update.
@@ -556,10 +601,46 @@ export default function RichTextEditor({ name, defaultValue = "", onChange }: Pr
     pendingPosRef.current = undefined;
   }
 
+  function saveViz(attrs: VizAttrs) {
+    const ed = editorRef.current;
+    if (!ed || !vizDraft) return;
+    const { pos, editing } = vizDraft;
+    if (editing && typeof pos === "number") {
+      ed.chain()
+        .command(({ tr }) => {
+          tr.setNodeMarkup(pos, undefined, attrs);
+          return true;
+        })
+        .run();
+    } else {
+      const chain = ed.chain().focus();
+      if (typeof pos === "number") chain.setTextSelection(pos);
+      chain.insertContent([{ type: "viz", attrs }, { type: "paragraph" }]).run();
+    }
+    setVizDraft(null);
+  }
+
   return (
     <div>
+      {vizDraft && (
+        <VizDialog
+          initial={vizDraft.editing ?? null}
+          initialCode={vizDraft.code}
+          onSave={saveViz}
+          onImportText={
+            vizDraft.file
+              ? () => {
+                  const { file, pos } = vizDraft;
+                  setVizDraft(null);
+                  if (file) importHtml(file, pos);
+                }
+              : undefined
+          }
+          onClose={() => setVizDraft(null)}
+        />
+      )}
       {name && (
-        <input type="hidden" name={name} defaultValue={defaultValue} ref={hiddenRef} />
+        <input type="hidden" name={name} defaultValue={latestHtml.current} ref={hiddenRef} />
       )}
       <div className="overflow-hidden rounded-lg border border-line/10 bg-surface/[0.03]">
         <Toolbar
@@ -581,6 +662,11 @@ export default function RichTextEditor({ name, defaultValue = "", onChange }: Pr
           onVideo={() => {
             pendingPosRef.current = editorRef.current?.state.selection.from;
           }}
+          onViz={
+            viz
+              ? () => setVizDraft({ pos: editorRef.current?.state.selection.from })
+              : undefined
+          }
           onHtml={() => {
             pendingPosRef.current = editorRef.current?.state.selection.from;
           }}
@@ -649,7 +735,7 @@ export default function RichTextEditor({ name, defaultValue = "", onChange }: Pr
         </p>
       )}
       <p className="mt-1 font-mono text-[10px] text-muted">
-        🔗 แนบลิงก์ · จัดวางซ้าย/กลาง/ขวา · 🖼 รูป+คำอธิบาย (กดปุ่ม หรือวาง/ลากรูปมาวางได้) · ▦ แถวรูป (หลายรูปในแถวเดียว สูงสุด 5) · ▶ ฝังวิดีโอ/โซเชียล (คลิปยาว/ไฟล์ใหญ่ แนะนำทางนี้) · 🎬 อัปวิดีโอ (ไฟล์จากเครื่อง สูงสุด 50MB) · วิดีโอที่ฝัง/อัปแล้ว พิมพ์คำอธิบายใต้คลิปได้เลย · 📄 นำเข้า HTML (กดปุ่ม หรือลากไฟล์ .html มาวาง) · ▦ ตาราง (กดในตารางเพื่อเพิ่ม/ลบแถว-คอลัมน์ · ลากขอบเพื่อปรับกว้าง)
+        🔗 แนบลิงก์ · จัดวางซ้าย/กลาง/ขวา · 🖼 รูป+คำอธิบาย (กดปุ่ม หรือวาง/ลากรูปมาวางได้) · ▦ แถวรูป (หลายรูปในแถวเดียว สูงสุด 5) · ▶ ฝังวิดีโอ/โซเชียล (คลิปยาว/ไฟล์ใหญ่ แนะนำทางนี้) · 🎬 อัปวิดีโอ (ไฟล์จากเครื่อง สูงสุด 50MB) · วิดีโอที่ฝัง/อัปแล้ว พิมพ์คำอธิบายใต้คลิปได้เลย · 📄 นำเข้า HTML (กดปุ่ม หรือลากไฟล์ .html มาวาง) · {viz && "📊 กราฟ / โค้ด (กดปุ่ม หรือวางโค้ด/ลากไฟล์ .html มาวาง) · "}▦ ตาราง (กดในตารางเพื่อเพิ่ม/ลบแถว-คอลัมน์ · ลากขอบเพื่อปรับกว้าง)
       </p>
     </div>
   );
@@ -750,6 +836,7 @@ function Toolbar({
   onImage,
   onGallery,
   onVideo,
+  onViz,
   onHtml,
 }: {
   editor: Editor | null;
@@ -762,6 +849,7 @@ function Toolbar({
   onImage: () => void;
   onGallery: () => void;
   onVideo: () => void;
+  onViz?: () => void;
   onHtml: () => void;
 }) {
   if (!editor) return null;
@@ -915,6 +1003,9 @@ function Toolbar({
         >
           {uploading ? "⏳ …" : "📄 นำเข้า HTML"}
         </FileLabel>
+        {onViz && (
+          <Btn title="วางโค้ดหรือไฟล์ HTML, SVG, Mermaid ให้แสดงเป็นกราฟหรือแผนภาพ" onClick={onViz} label="📊 กราฟ / โค้ด" />
+        )}
         <Btn
           title="แทรกตาราง 3×3"
           active={inTable}

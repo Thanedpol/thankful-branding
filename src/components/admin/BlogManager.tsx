@@ -287,11 +287,11 @@ function Editor({
           <textarea name="excerpt" rows={2} defaultValue={item?.excerpt ?? ""} className={`${field} resize-none`} />
         </L>
         <L l="Body (rich text) — public teaser, everyone can read">
-          <RichTextEditor name="body" defaultValue={item?.body ?? ""} />
+          <RichTextEditor viz name="body" defaultValue={item?.body ?? ""} />
         </L>
         <div className="rounded-lg border border-purple/25 bg-purple/[0.04] p-3">
           <L l="⬡ Member-only content (เฉพาะสมาชิก) — optional">
-            <RichTextEditor name="member_body" defaultValue={item?.member_body ?? ""} />
+            <RichTextEditor viz name="member_body" defaultValue={item?.member_body ?? ""} />
           </L>
           <p className="mt-1 font-mono text-[10px] text-muted">
             แสดงต่อจากเนื้อหาสาธารณะ เฉพาะสมาชิกที่ล็อกอินเท่านั้น · คนทั่วไปจะเห็นกล่องชวนสมัคร

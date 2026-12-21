@@ -380,10 +380,7 @@ function PublishedPost({
                   </span>
                   <span className="h-px flex-1 bg-purple/25" />
                 </div>
-                <div
-                  className="prose-cyber"
-                  dangerouslySetInnerHTML={{ __html: memberBody }}
-                />
+                <LocalizedBody className="prose-cyber" body={memberBody} />
               </section>
             ) : (
               <MemberGate slug={post.slug} />

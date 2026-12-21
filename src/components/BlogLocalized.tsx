@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect, useMemo, useRef } from "react";
+import { runVizFigures } from "@/lib/viz";
 import { useApp } from "@/components/providers/AppProvider";
 import type { BlogTranslations } from "@/lib/types";
 
@@ -55,5 +57,12 @@ export function LocalizedBody({
   className?: string;
 }) {
   const html = useLocalized(body, translations, "body");
-  return <div className={className} dangerouslySetInnerHTML={{ __html: html }} />;
+  const ref = useRef<HTMLDivElement>(null);
+  // The same object while the HTML is the same: given a new one, React writes the
+  // body again on any re-render (a theme switch, say) and wipes running charts
+  // and playing videos.
+  const inner = useMemo(() => ({ __html: html }), [html]);
+  // Charts pasted as code run in sandboxed frames built here, in the browser.
+  useEffect(() => (ref.current ? runVizFigures(ref.current) : undefined), [html]);
+  return <div ref={ref} className={className} dangerouslySetInnerHTML={inner} />;
 }
