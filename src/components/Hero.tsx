@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import dynamic from "next/dynamic";
+import { useEffect, useState } from "react";
 import EarthPlaceholder from "./space/EarthPlaceholder";
-import { useAfterLoad, useGpu } from "./space/useHero3D";
+import { canDrawOnCpu, useAfterLoad, useGpu } from "./space/useHero3D";
 import { useT } from "@/components/providers/AppProvider";
 import { YT_CHANNEL_URL } from "@/lib/youtube";
 import type { SiteProfile } from "@/lib/types";
@@ -35,6 +36,13 @@ export default function Hero({ profile }: { profile: SiteProfile | null }) {
   const t = useT();
   const gpu = useGpu();
   const loaded = useAfterLoad();
+  // No graphics card: still pictures, with a button for those who want the 3D
+  // anyway. Not remembered, so the page always opens fast.
+  const [force3D, setForce3D] = useState(false);
+  const [offer3D, setOffer3D] = useState(false);
+  useEffect(() => setOffer3D(gpu === "no" && canDrawOnCpu()), [gpu]);
+  const still = gpu === "no" && !force3D;
+  const live = gpu === "yes" || force3D;
   const name = profile?.name ?? "Thank Thanedpol";
 
   return (
@@ -153,15 +161,15 @@ export default function Hero({ profile }: { profile: SiteProfile | null }) {
             no graphics card to draw them, which also skips the three.js download */}
         <div className="relative order-1 mx-auto w-[min(92vw,440px)] md:order-2 md:w-full md:max-w-[680px]">
           {gpu === "checking" && <EarthLoading />}
-          {gpu === "yes" && <EarthScene />}
-          {gpu === "no" && (
+          {live && <EarthScene lite={force3D} />}
+          {still && (
             // eslint-disable-next-line @next/next/no-img-element
             <img src="/space/earth-still.webp" alt="" width={1038} height={1038} className="aspect-square w-full" />
           )}
           {/* Thankie floats at the lower left of the globe, over its own patch only */}
           <div className="absolute -left-[6%] top-[34%] z-10 md:top-[40%] w-[42%] md:w-[36%]">
-            {gpu === "yes" && loaded && <MascotScene />}
-            {gpu === "no" && (
+            {live && loaded && <MascotScene lite={force3D} />}
+            {still && (
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src="/space/thankie-still.webp"
@@ -172,6 +180,18 @@ export default function Hero({ profile }: { profile: SiteProfile | null }) {
               />
             )}
           </div>
+          {offer3D && (
+            <div className="relative z-20 mt-3 text-center">
+              <button
+                type="button"
+                onClick={() => setForce3D((v) => !v)}
+                className="rounded-full border border-white/20 bg-[#050a18]/85 px-4 py-2 text-sm text-white/90 transition-colors hover:border-[#f5c45e]/70 hover:text-[#ffd77a]"
+              >
+                {force3D ? t("hero.stopGlobe") : t("hero.playGlobe")}
+              </button>
+              {!force3D && <p className="mt-2 text-xs text-ink/70">{t("hero.playGlobeNote")}</p>}
+            </div>
+          )}
         </div>
       </div>
 

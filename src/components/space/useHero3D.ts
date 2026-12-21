@@ -38,6 +38,17 @@ export function useGpu(): Gpu {
   return gpu;
 }
 
+/** Can the browser draw WebGL at all, even slowly on the CPU? */
+export function canDrawOnCpu(): boolean {
+  try {
+    const gl = document.createElement("canvas").getContext("webgl2");
+    gl?.getExtension("WEBGL_lose_context")?.loseContext();
+    return !!gl;
+  } catch {
+    return false;
+  }
+}
+
 /** True once the page has finished loading and the browser has a quiet moment. */
 export function useAfterLoad(): boolean {
   const [done, setDone] = useState(false);

@@ -685,7 +685,7 @@ const MODES: { id: SkyMode; label: string }[] = [
 
 const INITIAL_SKY: SkyState = { mode: "lapse", doy: 15, utcHours: 5, thaiDay: true };
 
-export default function EarthScene() {
+export default function EarthScene({ lite = false }: { lite?: boolean }) {
   const wrap = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(true);
   const [reduced, setReduced] = useState(false);
@@ -813,9 +813,9 @@ export default function EarthScene() {
           <Canvas
             flat
             linear
-            dpr={[1, 1.75]}
+            dpr={lite ? 0.75 : [1, 1.75]}
             camera={{ position: [0, 0, 5.6], fov: 38 }}
-            gl={{ alpha: true, antialias: true, powerPreference: "high-performance" }}
+            gl={{ alpha: true, antialias: !lite, powerPreference: "high-performance" }}
             frameloop={frameloop}
             style={{ position: "absolute", inset: 0 }}
             aria-hidden

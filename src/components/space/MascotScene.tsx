@@ -479,7 +479,7 @@ class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   }
 }
 
-export default function MascotScene() {
+export default function MascotScene({ lite = false }: { lite?: boolean }) {
   const wrap = useRef<HTMLDivElement>(null);
   const ctl = useRef<Ctl>({
     yaw: 0,
@@ -598,9 +598,9 @@ export default function MascotScene() {
     >
       <Boundary>
         <Canvas
-          dpr={[1, 1.75]}
+          dpr={lite ? 0.75 : [1, 1.75]}
           camera={{ position: [0, 0.25, 10.4], fov: 30 }}
-          gl={{ alpha: true, antialias: true, powerPreference: "high-performance" }}
+          gl={{ alpha: true, antialias: !lite, powerPreference: "high-performance" }}
           frameloop={frameloop}
           style={{ position: "absolute", inset: 0 }}
           aria-hidden
