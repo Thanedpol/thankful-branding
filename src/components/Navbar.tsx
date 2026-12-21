@@ -16,7 +16,7 @@ const ALL_LINKS: NavLink[] = [
   { href: "/#about", key: "nav.about" },
   { href: "/#portfolio", key: "nav.portfolio" },
   { href: "/sponsor", key: "nav.hire" },
-  { href: "/blog", key: "nav.blog" },
+  { href: "/blog", key: "nav.blog", sub: [{ href: "/data-marketing", key: "nav.dataMarketing" }] },
   { href: "/ai-tools", key: "nav.aiTools", sub: [{ href: "/websites", key: "nav.websites" }] },
   { href: "/shop", key: "nav.shop" },
   { href: "/press-kit", key: "nav.pressKit" },
