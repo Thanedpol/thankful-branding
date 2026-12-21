@@ -9,16 +9,58 @@ import { useApp } from "@/components/providers/AppProvider";
 import { YT_SUBSCRIBE_URL } from "@/lib/youtube";
 import { ThemeToggle, LanguageSwitcher } from "@/components/Controls";
 
-const ALL_LINKS = [
+type NavLink = { href: string; key: string; sub?: { href: string; key: string }[] };
+
+const ALL_LINKS: NavLink[] = [
   { href: "/#youtube", key: "nav.youtube" },
   { href: "/#about", key: "nav.about" },
   { href: "/#portfolio", key: "nav.portfolio" },
   { href: "/sponsor", key: "nav.hire" },
   { href: "/blog", key: "nav.blog" },
-  { href: "/ai-tools", key: "nav.aiTools" },
+  { href: "/ai-tools", key: "nav.aiTools", sub: [{ href: "/websites", key: "nav.websites" }] },
   { href: "/shop", key: "nav.shop" },
   { href: "/press-kit", key: "nav.pressKit" },
 ];
+
+/** The small triangle that opens a menu item's submenu. */
+function SubToggle({
+  open,
+  onToggle,
+  controls,
+  label,
+  className = "",
+}: {
+  open: boolean;
+  onToggle: () => void;
+  controls: string;
+  label: string;
+  className?: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={open}
+      aria-controls={controls}
+      aria-label={label}
+      title={label}
+      className={`flex items-center justify-center rounded transition-colors hover:text-cyan ${
+        open ? "text-cyan" : "text-muted"
+      } ${className}`}
+    >
+      <svg
+        viewBox="0 0 10 6"
+        width="10"
+        height="6"
+        fill="currentColor"
+        aria-hidden
+        className={`transition-transform duration-200 ${open ? "rotate-180" : ""}`}
+      >
+        <path d="M0 0h10L5 6z" />
+      </svg>
+    </button>
+  );
+}
 
 function SubscribeButton({ className = "", label }: { className?: string; label: string }) {
   return (
@@ -45,6 +87,7 @@ export default function Navbar() {
   const [email, setEmail] = useState<string | null>(null);
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
+  const [subOpen, setSubOpen] = useState<string | null>(null); // href of the open submenu
   const [logoOk, setLogoOk] = useState(true);
 
   useEffect(() => {
@@ -60,6 +103,15 @@ export default function Navbar() {
     window.addEventListener("scroll", onScroll);
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
+
+  useEffect(() => {
+    if (!subOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setSubOpen(null);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [subOpen]);
+
+  const toggleSub = (href: string) => setSubOpen((cur) => (cur === href ? null : href));
 
   async function signOut() {
     await supabase.auth.signOut();
@@ -95,15 +147,45 @@ export default function Navbar() {
           </span>
         </Link>
 
-        <div className="hidden items-center gap-5 xl:gap-8 lg:flex">
+        <div className="hidden items-center gap-4 xl:gap-6 lg:flex">
           {LINKS.map((l) => (
-            <Link
-              key={l.href}
-              href={l.href}
-              className="whitespace-nowrap font-mono text-xs uppercase tracking-wider text-muted transition-colors hover:text-cyan"
-            >
-              {t(l.key)}
-            </Link>
+            <div key={l.href} className="relative flex items-center">
+              <Link
+                href={l.href}
+                className="whitespace-nowrap font-mono text-xs uppercase tracking-wider text-muted transition-colors hover:text-cyan"
+              >
+                {t(l.key)}
+              </Link>
+              {l.sub && (
+                <SubToggle
+                  open={subOpen === l.href}
+                  onToggle={() => toggleSub(l.href)}
+                  controls="nav-sub-desktop"
+                  label={`${t("nav.more")} ${t(l.key)}`}
+                  className="-my-1 -mr-1.5 h-7 w-6"
+                />
+              )}
+              {l.sub && subOpen === l.href && (
+                <>
+                  <div className="fixed inset-0 z-40" onClick={() => setSubOpen(null)} />
+                  <div
+                    id="nav-sub-desktop"
+                    className="absolute left-0 top-full z-50 mt-3 min-w-[9rem] overflow-hidden rounded-lg border border-line/10 bg-space-light shadow-lg shadow-black/30"
+                  >
+                    {l.sub.map((c) => (
+                      <Link
+                        key={c.href}
+                        href={c.href}
+                        onClick={() => setSubOpen(null)}
+                        className="block whitespace-nowrap px-4 py-3 font-mono text-xs uppercase tracking-wider text-muted transition-colors hover:bg-surface/[0.06] hover:text-cyan"
+                      >
+                        {t(c.key)}
+                      </Link>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
           ))}
         </div>
 
@@ -140,14 +222,43 @@ export default function Navbar() {
           <div className="flex flex-col gap-4">
             <SubscribeButton label={t("yt.subscribe")} className="self-start" />
             {LINKS.map((l) => (
-              <Link
-                key={l.href}
-                href={l.href}
-                onClick={() => setOpen(false)}
-                className="font-mono text-sm uppercase tracking-wider text-muted hover:text-cyan"
-              >
-                {t(l.key)}
-              </Link>
+              <div key={l.href}>
+                <div className="flex items-center">
+                  <Link
+                    href={l.href}
+                    onClick={() => setOpen(false)}
+                    className="font-mono text-sm uppercase tracking-wider text-muted hover:text-cyan"
+                  >
+                    {t(l.key)}
+                  </Link>
+                  {l.sub && (
+                    <SubToggle
+                      open={subOpen === l.href}
+                      onToggle={() => toggleSub(l.href)}
+                      controls="nav-sub-mobile"
+                      label={`${t("nav.more")} ${t(l.key)}`}
+                      className="-my-3 h-11 w-11"
+                    />
+                  )}
+                </div>
+                {l.sub && subOpen === l.href && (
+                  <div id="nav-sub-mobile" className="mt-3 flex flex-col gap-3 border-l border-line/15 pl-4">
+                    {l.sub.map((c) => (
+                      <Link
+                        key={c.href}
+                        href={c.href}
+                        onClick={() => {
+                          setOpen(false);
+                          setSubOpen(null);
+                        }}
+                        className="font-mono text-sm uppercase tracking-wider text-muted hover:text-cyan"
+                      >
+                        {t(c.key)}
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </div>
             ))}
             {email ? (
               <button onClick={signOut} className="btn-ghost mt-2 text-xs">

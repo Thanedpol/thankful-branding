@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { SITE_URL, ABOUT_UPDATED, LEGAL_UPDATED } from "@/lib/seo";
+import { WEBSITES_CHECKED } from "@/lib/websites";
 import { createPublicClient } from "@/lib/supabase/public";
 import { isSupabaseConfigured, demoBlogPreviews } from "@/lib/demo-data";
 import { COLLECTION_SLUGS, getCollectionEventSlugs } from "@/lib/portfolio-collections";
@@ -49,6 +50,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${SITE_URL}/sponsor`, changeFrequency: "monthly", priority: 0.7 },
     { url: `${SITE_URL}/work`, changeFrequency: "weekly", priority: 0.6 },
     { url: `${SITE_URL}/ai-tools`, changeFrequency: "weekly", priority: 0.8 },
+    { url: `${SITE_URL}/websites`, lastModified: new Date(WEBSITES_CHECKED), changeFrequency: "monthly", priority: 0.7 },
     { url: `${SITE_URL}/naqid`, changeFrequency: "monthly", priority: 0.6 },
     { url: `${SITE_URL}/privacy`, lastModified: new Date(LEGAL_UPDATED), changeFrequency: "yearly", priority: 0.2 },
     { url: `${SITE_URL}/terms`, lastModified: new Date(LEGAL_UPDATED), changeFrequency: "yearly", priority: 0.2 },

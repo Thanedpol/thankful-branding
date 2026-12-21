@@ -1,4 +1,5 @@
 import { SITE_URL, BRAND } from "@/lib/seo";
+import { WEBSITES } from "@/lib/websites";
 import { SERIES, YT_CHANNEL_URL } from "@/lib/youtube";
 import { SOCIAL_PROFILES, LINKEDIN_URL, GITHUB_URL } from "@/lib/social";
 
@@ -74,6 +75,7 @@ export function pagesSection(hasShop: boolean): string {
 - [Blog](${SITE_URL}/blog): Thai-language articles on AI, business, science & technology
 - [Portfolio — Insightist](${SITE_URL}/portfolio/insightist): on-site coverage of AI & tech events in Thailand
 - [Portfolio — Snobby Story](${SITE_URL}/portfolio/snobby-story): AI-made kids' storytelling
+- [Websites](${SITE_URL}/websites): free websites Thank built — ${WEBSITES.map((w) => `[${w.name}](${w.url})`).join(", ")}
 - [Press Kit](${SITE_URL}/press-kit): bio, headshot, logos and media assets${
     hasShop ? `\n- [Shop](${SITE_URL}/shop): digital products and services` : ""
   }

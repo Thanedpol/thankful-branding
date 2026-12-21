@@ -1,0 +1,66 @@
+/**
+ * Websites Thank built, shown on /websites. To add one: put a 1200×750
+ * screenshot of its home page in public/websites/ and add an entry here.
+ * Figures are read from each live site; update WEBSITES_CHECKED with them.
+ */
+export type Website = {
+  id: string;
+  name: string;
+  /** What it is, in a few words. */
+  kind: string;
+  detail: string;
+  /** Up to three figures or features, shown as chips. */
+  facts: string[];
+  url: string;
+  github: string;
+  image: string;
+};
+
+export const WEBSITES_CHECKED = "2026-12-21";
+
+export const WEBSITES: Website[] = [
+  {
+    id: "ct2you",
+    name: "CT2You",
+    kind: "ฝึกภาษาอังกฤษ ไทย จีน ญี่ปุ่น",
+    detail:
+      "ฝึกคำศัพท์วันละไม่กี่นาที ทุกคำมีคำอ่านและเสียง ตั้งแต่คำที่ใช้ทุกวันไปจนถึงศัพท์ AI วิทยาศาสตร์ และกฎหมาย เปิดครั้งแรกแล้วฝึกต่อได้แม้ไม่มีเน็ต",
+    facts: ["5,348 คำศัพท์", "38 หมวด", "4 ภาษา"],
+    url: "https://thanedpol.github.io/CT2you/",
+    github: "https://github.com/Thanedpol/CT2you",
+    image: "/websites/ct2you.webp",
+  },
+  {
+    id: "historyforyou",
+    name: "ลำดับกาล",
+    kind: "ประวัติศาสตร์โลกในเส้นเวลาเดียว",
+    detail:
+      "ไล่ดูเหตุการณ์ตั้งแต่ยุคโบราณถึงปัจจุบัน ทั้งระดับโลกและรายประเทศ เปิดแผนที่ดูพรมแดนตามยุคได้ และเก็บเหตุการณ์ที่สนใจไว้เป็น Journey ของตัวเอง",
+    facts: ["195 เหตุการณ์", "แผนที่ตามยุค", "สลับ ค.ศ. และ พ.ศ."],
+    url: "https://thanedpol.github.io/historyforyou/",
+    github: "https://github.com/Thanedpol/historyforyou",
+    image: "/websites/historyforyou.webp",
+  },
+  {
+    id: "ai-data-everything",
+    name: "AI Data Everything",
+    kind: "เรียนสายงาน Data โดยมี AI เป็นติวเตอร์",
+    detail:
+      "เริ่มจากศูนย์จนมีผลงานไปสมัครงาน เลือกได้ระหว่าง Data Analytics, Data Science และ Data Engineering ฝึก SQL กับ Python แล้วตรวจคำตอบได้ในเบราว์เซอร์",
+    facts: ["3 สายงาน", "138 แบบฝึก", "ไม่ต้องสมัคร"],
+    url: "https://thanedpol.github.io/ai-data-everything/",
+    github: "https://github.com/Thanedpol/ai-data-everything",
+    image: "/websites/ai-data-everything.webp",
+  },
+  {
+    id: "allgov",
+    name: "AllGov",
+    kind: "รวมแอปและบริการออนไลน์ของรัฐไทย",
+    detail:
+      "พิมพ์หรือพูดเรื่องที่อยากทำ เช่น ต่อภาษีรถ แล้วรู้ว่าต้องใช้แอปไหน ทุกบริการมีลิงก์ทางการ เป็นโครงการอิสระ ไม่ใช่เว็บไซต์ของหน่วยงานรัฐ",
+    facts: ["304 แอปและเว็บ", "4,109 บริการ", "271 หน่วยงาน"],
+    url: "https://thanedpol.github.io/allgov/",
+    github: "https://github.com/Thanedpol/allgov",
+    image: "/websites/allgov.webp",
+  },
+];
