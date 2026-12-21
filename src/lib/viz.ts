@@ -81,9 +81,10 @@ const PRELUDE = `(function(){
   ["localStorage","sessionStorage"].forEach(function(n){try{window[n].length}catch(e){try{Object.defineProperty(window,n,{value:mem()})}catch(_){}}});
   var last=0;
   function send(o){o.blogViz=1;parent.postMessage(o,"*")}
-  window.__viz={send:send};
+  window.__viz={send:send,size:size,wait:false};
   function size(){
-    var b=document.body;if(!b)return;var s=getComputedStyle(b);
+    // while a diagram is still being drawn the page is empty: keep the frame as it is
+    var b=document.body;if(!b||window.__viz.wait)return;var s=getComputedStyle(b);
     var h=Math.ceil(Math.max(b.getBoundingClientRect().height,b.scrollHeight)+parseFloat(s.marginTop)+parseFloat(s.marginBottom));
     if(h!==last){last=h;send({height:h})}
   }
@@ -124,7 +125,7 @@ const MERMAID = {
 };
 
 const mermaidPage = (code: string) => `<style>html{background:transparent}body{margin:0;padding:8px 0;overflow-x:auto}#d{display:flex;justify-content:safe center}#d svg{flex:none;height:auto}</style>
-<div id="d"></div>
+<div id="d"></div><script>__viz.wait=true</script>
 <script src="${MERMAID.src}" integrity="${MERMAID.sri}" crossorigin="anonymous"></script>
 <script>(function(){
   var src=${JSON.stringify(code).replace(/</g, "\\u003c")},n=0,box=document.getElementById("d");
@@ -138,8 +139,8 @@ const mermaidPage = (code: string) => `<style>html{background:transparent}body{m
     try{
       mermaid.initialize({startOnLoad:false,securityLevel:"strict",theme:"base",fontFamily:"Anuphan, sans-serif",themeVariables:Object.assign({pieOpacity:"1",fontFamily:"Anuphan, sans-serif",fontSize:"16px"},theme==="light"?light:dark)});
       try{await Promise.race([document.fonts.load('16px Anuphan','กA'),new Promise(function(r){setTimeout(r,2500)})])}catch(e){}
-      var out=await mermaid.render("m"+(++n),src);box.innerHTML=out.svg;fit();
-    }catch(e){document.querySelectorAll("body>[id^=dm]").forEach(function(x){x.remove()});__viz.send({error:"โค้ด Mermaid มีจุดผิด: "+String(e&&e.message||e).slice(0,300)})}
+      var out=await mermaid.render("m"+(++n),src);box.innerHTML=out.svg;fit();__viz.wait=false;__viz.size();
+    }catch(e){document.querySelectorAll("body>[id^=dm]").forEach(function(x){x.remove()});__viz.wait=false;__viz.send({error:"โค้ด Mermaid มีจุดผิด: "+String(e&&e.message||e).slice(0,300)})}
   }
   window.__vizTheme=draw;
   window.__vizRows=function(){
