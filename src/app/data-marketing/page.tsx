@@ -7,13 +7,16 @@ import { SITE_URL, PERSON_ID, BRAND_ID, breadcrumbJsonLd, jsonLdGraph } from "@/
 import {
   COURSES,
   DATA_CHECKED,
+  EDUZONES_URL,
   FIELDS,
   HEADLINES,
   INSTITUTIONS,
   NEW_STUDENTS,
+  OTHER_SOURCES,
+  PORTAL_URL,
+  PRIMARY_SOURCES,
   SCENARIO_DROPS,
   SKILL_GAPS,
-  SOURCES,
   STORY,
   STUDENTS,
   STUDENTS_BEFORE,
@@ -100,6 +103,21 @@ function Bar({ name, share, label, detail, colour = BLUE }: { name: string; shar
   );
 }
 
+function SourceList({ items }: { items: { name: string; note: string; url: string }[] }) {
+  return (
+    <ul className="space-y-3 text-sm">
+      {items.map((s) => (
+        <li key={s.url}>
+          <a href={s.url} target="_blank" rel="noopener noreferrer" className="text-cyan underline underline-offset-4">
+            {s.name}
+          </a>
+          <span className="block text-muted">{s.note}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 const th = "py-2 pr-3 text-left font-semibold text-ink";
 const thNum = "py-2 pl-3 text-right font-semibold text-ink";
 const td = "py-2.5 pr-3 text-ink/85";
@@ -133,7 +151,7 @@ export default async function DataMarketingPage() {
             dateModified: DATA_CHECKED,
             author: { "@id": PERSON_ID },
             publisher: { "@id": BRAND_ID },
-            citation: SOURCES.map((s) => ({ "@type": "CreativeWork", name: s.name, url: s.url })),
+            citation: [...PRIMARY_SOURCES, ...OTHER_SOURCES].map((s) => ({ "@type": "CreativeWork", name: s.name, url: s.url })),
           },
           breadcrumbJsonLd([
             { name: "Home", path: "/" },
@@ -159,7 +177,7 @@ export default async function DataMarketingPage() {
             </p>
             <p className="text-base text-ink/85">
               ผม Thank เห็นประเด็นนี้จาก{" "}
-              <a href={SOURCES[2].url} target="_blank" rel="noopener noreferrer" className="text-cyan underline underline-offset-4">
+              <a href={EDUZONES_URL} target="_blank" rel="noopener noreferrer" className="text-cyan underline underline-offset-4">
                 Eduzones Data Insight
               </a>{" "}
               เลยกลับไปเปิด Dashboard ของสำนักงานปลัดกระทรวง อว. (สป.อว.) แล้วลองอ่านตัวเลขอีกรอบด้วยมุมการตลาด
@@ -180,7 +198,13 @@ export default async function DataMarketingPage() {
               );
             })}
           </dl>
-          <p className="mt-3 text-sm text-muted">เทียบกับภาคเรียนที่ 1 ปีการศึกษา 2568</p>
+          <p className="mt-3 text-sm leading-relaxed text-muted">
+            เทียบกับภาคเรียนที่ 1 ปีการศึกษา 2568 ที่มา{" "}
+            <a href={PORTAL_URL} target="_blank" rel="noopener noreferrer" className="text-cyan underline underline-offset-4">
+              BI Dashboard ของ สป.อว.
+            </a>{" "}
+            ซึ่งเป็นข้อมูลปฐมภูมิจากหน่วยงานราชการ
+          </p>
 
           <Section id="new-students" title="นักศึกษาเข้าใหม่ลดลงครั้งแรกนับจากปี 2564">
             <p>
@@ -465,16 +489,14 @@ export default async function DataMarketingPage() {
           </Section>
 
           <Section id="sources" title="แหล่งข้อมูล">
-            <ol className="list-decimal space-y-3 pl-6 text-sm marker:text-muted">
-              {SOURCES.map((s) => (
-                <li key={s.url}>
-                  <a href={s.url} target="_blank" rel="noopener noreferrer" className="text-cyan underline underline-offset-4">
-                    {s.name}
-                  </a>
-                  <span className="block text-muted">{s.note}</span>
-                </li>
-              ))}
-            </ol>
+            <h3 className="font-display text-lg font-semibold text-ink">ข้อมูลปฐมภูมิจากหน่วยงานราชการ</h3>
+            <p className="text-sm">
+              ตัวเลขหลักสูตรและนักศึกษาในบทความนี้อ่านจาก Dashboard ของ สป.อว. โดยตรง เลือกปีการศึกษา 2569 ภาคการศึกษา 1
+              แล้วตรวจสอบเองได้
+            </p>
+            <SourceList items={PRIMARY_SOURCES} />
+            <h3 className="!mt-8 font-display text-lg font-semibold text-ink">ข่าวและรายงานประกอบ</h3>
+            <SourceList items={OTHER_SOURCES} />
           </Section>
         </article>
       </main>

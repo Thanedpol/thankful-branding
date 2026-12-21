@@ -61,7 +61,14 @@ export const SKILL_GAPS = [
 
 export const SCENARIO_DROPS = [0, 5, 10, 15, 20];
 
-export const SOURCES = [
+/** Government data the figures were read from. */
+export const PORTAL_URL = "https://info.mhesi.go.th/BI_DASHBOARDSMHESIPUB.php";
+export const PRIMARY_SOURCES = [
+  {
+    name: "สป.อว. รายงานสารสนเทศเชิงยุทธศาสตร์ (BI Dashboard)",
+    note: "หน้ารวม Dashboard ของสำนักงานปลัดกระทรวงการอุดมศึกษา วิทยาศาสตร์ วิจัยและนวัตกรรม",
+    url: PORTAL_URL,
+  },
   {
     name: "สป.อว. Dashboard การพัฒนาหลักสูตร",
     note: "ข้อมูล ณ 14 พ.ย. 2569",
@@ -72,10 +79,14 @@ export const SOURCES = [
     note: "ข้อมูล ณ 14 พ.ย. 2569",
     url: "https://app.powerbi.com/view?r=eyJrIjoiYmM5YjdkNjctYTE3NC00ODI3LWIwOGItZDBiYjBlNDg2ZWEyIiwidCI6IjBkNjM0NDk0LTY5ODgtNGIzYS05ZGZjLTA3ODQ1NzAyMzdmZSIsImMiOjEwfQ%3D%3D",
   },
+];
+
+export const EDUZONES_URL = "https://www.eduzones.com/2026/12/20/eduzones-data-insight/";
+export const OTHER_SOURCES = [
   {
     name: "Eduzones Data Insight EP.01",
     note: "เผยแพร่ 20 ธ.ค. 2569 ข้อมูลหลักสูตร ณ 8 พ.ย. 2569",
-    url: "https://www.eduzones.com/2026/12/20/eduzones-data-insight/",
+    url: EDUZONES_URL,
   },
   {
     name: "สำนักงานปลัดกระทรวง อว. ข่าวประชุม กกอ. และ กมอ.",
