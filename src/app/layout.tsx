@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 import {
-  Space_Grotesk,
-  Inter,
+  Kanit,
+  Anuphan,
   Share_Tech_Mono,
-  Noto_Sans_Thai,
   Noto_Sans_SC,
 } from "next/font/google";
 import "./globals.css";
@@ -12,31 +11,28 @@ import SiteBackdrop from "@/components/space/SiteBackdrop";
 import { hasPublishedProducts } from "@/lib/shop-flag";
 import { SITE_URL, SITE_NAME, SITE_DESCRIPTION, SITE_TITLE, BRAND } from "@/lib/seo";
 
-const spaceGrotesk = Space_Grotesk({
-  subsets: ["latin"],
-  weight: ["400", "500", "700"],
-  variable: "--font-space-grotesk",
+// Kanit and Anuphan are the fonts of the Thankful YouTube and TikTok clips.
+// Both draw Thai and Latin, so headings and text look the same on any device.
+const kanit = Kanit({
+  subsets: ["thai", "latin"],
+  weight: ["400", "600", "700"],
+  variable: "--font-kanit",
   display: "swap",
 });
 
-const inter = Inter({
-  subsets: ["latin"],
-  variable: "--font-inter",
+const anuphan = Anuphan({
+  subsets: ["thai", "latin"],
+  variable: "--font-anuphan",
   display: "swap",
 });
 
+// Latin labels only; Thai in the same labels falls to Anuphan (tailwind.config).
 const shareTechMono = Share_Tech_Mono({
   subsets: ["latin"],
   weight: "400",
   variable: "--font-share-tech-mono",
   display: "swap",
-});
-
-const notoThai = Noto_Sans_Thai({
-  subsets: ["thai"],
-  weight: ["400", "500", "700"],
-  variable: "--font-noto-thai",
-  display: "swap",
+  adjustFontFallback: false,
 });
 
 const notoSC = Noto_Sans_SC({
@@ -128,7 +124,7 @@ export default async function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: noFlashTheme }} />
       </head>
       <body
-        className={`${spaceGrotesk.variable} ${inter.variable} ${shareTechMono.variable} ${notoThai.variable} ${notoSC.variable} font-body antialiased space-scope`}
+        className={`${kanit.variable} ${anuphan.variable} ${shareTechMono.variable} ${notoSC.variable} font-body antialiased space-scope`}
       >
         <AppProvider hasShop={hasShop}>
           <SiteBackdrop />

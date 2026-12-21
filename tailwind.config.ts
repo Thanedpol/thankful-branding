@@ -28,10 +28,11 @@ const config: Config = {
         },
       },
       fontFamily: {
-        // Wired up in layout.tsx via next/font CSS variables
-        display: ["var(--font-space-grotesk)", "system-ui", "sans-serif"],
-        body: ["var(--font-inter)", "system-ui", "sans-serif"],
-        mono: ["var(--font-share-tech-mono)", "ui-monospace", "monospace"],
+        // Wired up in layout.tsx via next/font CSS variables. Every stack ends in
+        // Anuphan (Thai) and Noto Sans SC (Chinese), which the first font may lack.
+        display: ["var(--font-kanit)", "var(--font-anuphan)", "var(--font-noto-sc)", "system-ui", "sans-serif"],
+        body: ["var(--font-anuphan)", "var(--font-noto-sc)", "system-ui", "sans-serif"],
+        mono: ["var(--font-share-tech-mono)", "var(--font-anuphan)", "var(--font-noto-sc)", "ui-monospace", "monospace"],
       },
       boxShadow: {
         "glow-cyan": "0 0 20px rgba(0, 245, 255, 0.35), 0 0 40px rgba(0, 245, 255, 0.15)",

@@ -80,8 +80,7 @@ html {
 body {
   background-color: rgb(var(--bg));
   color: rgb(var(--text));
-  font-family: var(--font-inter), var(--font-noto-thai), var(--font-noto-sc),
-    system-ui, sans-serif;
+  font-family: var(--font-anuphan), var(--font-noto-sc), system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
   transition: background-color 0.4s ease, color 0.4s ease;
@@ -281,7 +280,7 @@ body {
 }
 .prose-cyber :where(h1, h2, h3, h4, h5, h6) {
   color: rgb(var(--text));
-  font-family: var(--font-space-grotesk);
+  font-family: theme("fontFamily.display");
 }
 .prose-cyber :where(h5) {
   font-size: 1.05em;
@@ -307,7 +306,7 @@ body {
 }
 .prose-cyber :where(code) {
   color: rgb(var(--accent));
-  font-family: var(--font-share-tech-mono);
+  font-family: theme("fontFamily.mono");
 }
 /* In-article jump links ("Part 2") must land below the fixed header. */
 .prose-cyber :where(h2, h3)[id] {
@@ -435,7 +434,7 @@ body {
   background: rgb(var(--surface) / 0.06);
   color: rgb(var(--text));
   font-weight: 700;
-  font-family: var(--font-space-grotesk);
+  font-family: theme("fontFamily.display");
 }
 .prose-cyber td {
   color: rgb(var(--text) / 0.82);
