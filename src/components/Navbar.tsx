@@ -13,13 +13,19 @@ type NavLink = { href: string; key: string; sub?: { href: string; key: string }[
 
 const ALL_LINKS: NavLink[] = [
   { href: "/#youtube", key: "nav.youtube" },
-  { href: "/#about", key: "nav.about" },
+  {
+    href: "/#about",
+    key: "nav.aboutMenu",
+    sub: [
+      { href: "/#about", key: "nav.aboutMe" },
+      { href: "/press-kit", key: "nav.pressKit" },
+    ],
+  },
   { href: "/#portfolio", key: "nav.portfolio" },
   { href: "/sponsor", key: "nav.hire" },
   { href: "/blog", key: "nav.blog", sub: [{ href: "/blog", key: "blog.cat.ai" }, { href: "/data-marketing", key: "nav.dataMarketing" }] },
   { href: "/ai-tools", key: "nav.aiTools", sub: [{ href: "/websites", key: "nav.websites" }] },
   { href: "/shop", key: "nav.shop" },
-  { href: "/press-kit", key: "nav.pressKit" },
 ];
 
 /** The small triangle that opens a menu item's submenu. */

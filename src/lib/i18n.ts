@@ -14,6 +14,8 @@ export const dict: Record<Locale, Dict> = {
   th: {
     "nav.youtube": "ซีรีส์ YouTube",
     "nav.about": "เกี่ยวกับ",
+    "nav.aboutMenu": "About",
+    "nav.aboutMe": "เกี่ยวกับ",
     "nav.portfolio": "ผลงาน",
     "nav.hire": "รับงาน",
     "nav.blog": "บทความ",
@@ -178,6 +180,8 @@ export const dict: Record<Locale, Dict> = {
   en: {
     "nav.youtube": "YouTube Series",
     "nav.about": "About",
+    "nav.aboutMenu": "About",
+    "nav.aboutMe": "About me",
     "nav.portfolio": "Portfolio",
     "nav.hire": "Hire me",
     "nav.blog": "Blog",
@@ -342,6 +346,8 @@ export const dict: Record<Locale, Dict> = {
   zh: {
     "nav.youtube": "YouTube 系列",
     "nav.about": "关于",
+    "nav.aboutMenu": "About",
+    "nav.aboutMe": "关于我",
     "nav.portfolio": "作品",
     "nav.hire": "承接项目",
     "nav.blog": "博客",
