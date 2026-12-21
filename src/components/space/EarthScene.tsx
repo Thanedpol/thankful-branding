@@ -13,6 +13,7 @@ import {
 import { Canvas, useFrame, useLoader, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import EarthPlaceholder from "./EarthPlaceholder";
+import { useCpuPace } from "./useHero3D";
 
 /**
  * The hero's planet, in real 3D.
@@ -205,11 +206,13 @@ function Earth({
   sky,
   drag,
   still,
+  lite,
 }: {
   glow: THREE.Texture;
   sky: React.MutableRefObject<SkyState>;
   drag: React.MutableRefObject<DragState>;
   still: boolean;
+  lite: boolean;
 }) {
   const maps = useLoader(THREE.TextureLoader, [
     "/space/earth-01.jpg",
@@ -223,7 +226,11 @@ function Earth({
   const sun = useMemo(() => new THREE.Vector3(), []);
 
   const material = useMemo(() => {
-    for (const t of maps) t.anisotropy = 8;
+    for (const t of maps) {
+      // Sharp at grazing angles, but the costliest part of the globe on a CPU.
+      t.anisotropy = lite ? 1 : 8;
+      if (lite) t.minFilter = THREE.LinearMipmapNearestFilter;
+    }
     return new THREE.ShaderMaterial({
       uniforms: {
         dayA: { value: maps[0] },
@@ -235,7 +242,7 @@ function Earth({
       vertexShader: earthVertex,
       fragmentShader: earthFragment,
     });
-  }, [maps, sun]);
+  }, [maps, sun, lite]);
 
   // Bring Thailand round to face the viewer on load.
   const startY = Math.PI / 2 - ((100.5 + 180) / 360) * Math.PI * 2;
@@ -302,12 +309,12 @@ function Earth({
       <group rotation={[0.18, 0, -0.22]}>
         <group ref={spin} rotation={[0, startY, 0]}>
           <mesh material={material}>
-            <sphereGeometry args={[1, 96, 96]} />
+            <sphereGeometry args={lite ? [1, 48, 40] : [1, 96, 96]} />
           </mesh>
-          <CityNetwork glow={glow} still={still} />
+          <CityNetwork glow={glow} still={still} lite={lite} />
         </group>
         <mesh scale={1.13}>
-          <sphereGeometry args={[1, 64, 64]} />
+          <sphereGeometry args={lite ? [1, 40, 28] : [1, 64, 64]} />
           <shaderMaterial
             vertexShader={atmoVertex}
             fragmentShader={atmoFragment}
@@ -346,7 +353,7 @@ const LINKS: [string, string][] = [
 ];
 
 /** Great-circle arcs lifted off the surface, each with a travelling pulse. */
-function CityNetwork({ glow, still }: { glow: THREE.Texture; still: boolean }) {
+function CityNetwork({ glow, still, lite }: { glow: THREE.Texture; still: boolean; lite: boolean }) {
   const arcs = useMemo(
     () =>
       LINKS.map(([a, b]) => {
@@ -362,9 +369,9 @@ function CityNetwork({ glow, still }: { glow: THREE.Texture; still: boolean }) {
             .multiplyScalar(1.004 + Math.sin(t * Math.PI) * lift);
         });
         const curve = new THREE.CatmullRomCurve3(pts);
-        return { curve, geo: new THREE.TubeGeometry(curve, 64, 0.0035, 6, false) };
+        return { curve, geo: new THREE.TubeGeometry(curve, lite ? 32 : 64, 0.0035, lite ? 4 : 6, false) };
       }),
-    []
+    [lite]
   );
   const pulses = useRef<(THREE.Sprite | null)[]>([]);
 
@@ -415,7 +422,8 @@ function Orbit({
   dashed,
   glow,
   still,
-}: (typeof ORBITS)[number] & { glow: THREE.Texture; still: boolean }) {
+  lite,
+}: (typeof ORBITS)[number] & { glow: THREE.Texture; still: boolean; lite: boolean }) {
   const group = useRef<THREE.Group>(null);
   const sprites = useRef<(THREE.Sprite | null)[]>([]);
 
@@ -424,11 +432,11 @@ function Orbit({
     const pts3 = curve.getPoints(256).map((p) => new THREE.Vector3(p.x, p.y, 0));
     const path = new THREE.CatmullRomCurve3(pts3, true);
     return {
-      core: new THREE.TubeGeometry(path, 256, 0.0042, 6, true),
-      halo: new THREE.TubeGeometry(path, 256, 0.022, 8, true),
+      core: new THREE.TubeGeometry(path, lite ? 128 : 256, 0.0042, lite ? 4 : 6, true),
+      halo: new THREE.TubeGeometry(path, lite ? 96 : 256, 0.022, lite ? 5 : 8, true),
       dotted: new THREE.BufferGeometry().setFromPoints(pts3.filter((_, i) => i % 3 === 0)),
     };
-  }, [r]);
+  }, [r, lite]);
 
   useFrame(({ clock }, dt) => {
     if (still) return;
@@ -610,12 +618,14 @@ function Scene({
   sky,
   drag,
   still,
+  lite,
   onInvalidate,
 }: {
   onReady: () => void;
   sky: React.MutableRefObject<SkyState>;
   drag: React.MutableRefObject<DragState>;
   still: boolean;
+  lite: boolean;
   onInvalidate: (fn: () => void) => void;
 }) {
   const glow = useGlowTexture();
@@ -628,9 +638,9 @@ function Scene({
       <ambientLight intensity={0.12} />
       <directionalLight position={[-10, 4.5, -3.5]} intensity={2.2} />
       <directionalLight position={[3, 1.5, 6]} intensity={0.9} color="#cfe0ff" />
-      <Earth glow={glow} sky={sky} drag={drag} still={still} />
+      <Earth glow={glow} sky={sky} drag={drag} still={still} lite={lite} />
       {ORBITS.map((o, i) => (
-        <Orbit key={i} {...o} glow={glow} still={still} />
+        <Orbit key={i} {...o} glow={glow} still={still} lite={lite} />
       ))}
       <Moon still={still} />
       <SmallPlanet still={still} />
@@ -793,7 +803,9 @@ export default function EarthScene({ lite = false }: { lite?: boolean }) {
     invalidateRef.current();
   }
 
-  const frameloop = !active ? "never" : reduced && !dragging ? "demand" : "always";
+  const moving = !reduced || dragging;
+  const frameloop = !active ? "never" : moving && !lite ? "always" : "demand";
+  useCpuPace(lite && active && moving, () => invalidateRef.current(), (beat) => beat % 2 === 0);
 
   return (
     <div className="w-full">
@@ -813,15 +825,15 @@ export default function EarthScene({ lite = false }: { lite?: boolean }) {
           <Canvas
             flat
             linear
-            dpr={lite ? 0.75 : [1, 1.75]}
+            dpr={[1, lite ? 1.25 : 1.75]}
             camera={{ position: [0, 0, 5.6], fov: 38 }}
-            gl={{ alpha: true, antialias: !lite, powerPreference: "high-performance" }}
+            gl={{ alpha: true, antialias: true, powerPreference: "high-performance" }}
             frameloop={frameloop}
             style={{ position: "absolute", inset: 0 }}
             aria-hidden
           >
             <Suspense fallback={null}>
-              <Scene onReady={markReady} sky={sky} drag={drag} still={reduced} onInvalidate={onInvalidate} />
+              <Scene onReady={markReady} sky={sky} drag={drag} still={reduced} lite={lite} onInvalidate={onInvalidate} />
             </Suspense>
           </Canvas>
         </GLBoundary>

@@ -772,6 +772,8 @@ body {
 
 /* No graphics card (see useHero3D.ts): hold the sky still */
 [data-gpu="none"] :is(.space-spin, .space-flare, .sky-cloud) { animation: none; }
+/* and no blur behind labels: over the moving globe it is redone every frame */
+[data-gpu="none"] * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 
 /* ── YouTube network: links flowing toward the selected series ──────────── */
 @keyframes yt-flow { to { stroke-dashoffset: -2.4; } }

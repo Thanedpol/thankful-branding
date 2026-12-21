@@ -3,6 +3,7 @@
 import { Component, Suspense, useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
+import { useCpuPace } from "./useHero3D";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 
@@ -73,6 +74,73 @@ function Studio() {
   return null;
 }
 
+/**
+ * For browsers that draw on the CPU: the studio light is painted once onto a
+ * small ball per finish, and every part then looks its shade up from there
+ * instead of computing reflections for each pixel. The lights and the camera
+ * never move, so the picture stays the same.
+ */
+function BakedLight() {
+  const gl = useThree((s) => s.gl);
+  const scene = useThree((s) => s.scene);
+  useEffect(() => {
+    const made: { dispose: () => void }[] = [];
+    const balls = new Map<string, THREE.Texture>();
+    const ball = new THREE.SphereGeometry(1, 48, 32);
+    const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
+    cam.position.z = 5;
+    const lights: THREE.Object3D[] = [];
+    const parts: THREE.Mesh[] = [];
+    scene.traverse((o) => {
+      if ((o as THREE.Light).isLight) lights.push(o.clone());
+      if ((o as THREE.Mesh).isMesh) parts.push(o as THREE.Mesh);
+    });
+    const shade = (m: THREE.MeshPhysicalMaterial) => {
+      const coat = m.clearcoat ?? 0;
+      const key = `${m.roughness}/${coat}`;
+      const old = balls.get(key);
+      if (old) return old;
+      const studio = new THREE.Scene();
+      studio.environment = scene.environment;
+      studio.environmentIntensity = scene.environmentIntensity;
+      const white = new THREE.MeshPhysicalMaterial({
+        roughness: m.roughness,
+        clearcoat: coat,
+        clearcoatRoughness: m.clearcoatRoughness ?? 0,
+      });
+      studio.add(new THREE.Mesh(ball, white), ...lights.map((l) => l.clone()));
+      const rt = new THREE.WebGLRenderTarget(192, 192, { type: THREE.HalfFloatType });
+      gl.setRenderTarget(rt);
+      gl.render(studio, cam);
+      gl.setRenderTarget(null);
+      white.dispose();
+      made.push(rt);
+      balls.set(key, rt.texture);
+      return rt.texture;
+    };
+    for (const p of parts) {
+      const m = p.material as THREE.MeshPhysicalMaterial;
+      if (!m.isMeshStandardMaterial) continue;
+      const glowing = m.emissive.getHex() !== 0;
+      const cheap = glowing
+        ? new THREE.MeshBasicMaterial({ color: m.color })
+        : new THREE.MeshMatcapMaterial({
+            color: m.color,
+            matcap: shade(m),
+            transparent: m.transparent,
+            opacity: m.opacity,
+            depthWrite: m.depthWrite,
+          });
+      made.push(cheap);
+      p.material = cheap;
+      m.dispose();
+    }
+    ball.dispose();
+    return () => made.forEach((d) => d.dispose());
+  }, [gl, scene]);
+  return null;
+}
+
 const HEAD: [number, number, number] = [1, 0.97, 0.96];
 
 /**
@@ -124,7 +192,9 @@ function Mascot({
   still,
   onInvalidate,
   onPlace,
+  lite,
 }: {
+  lite: boolean;
   ctl: MutableRefObject<Ctl>;
   still: boolean;
   onPlace: (angle: number) => void;
@@ -326,6 +396,7 @@ function Mascot({
   return (
     <>
       <Studio />
+      {lite && <BakedLight />}
       <ambientLight intensity={0.5} />
       <directionalLight position={[3, 5, 6]} intensity={2.4} />
       <pointLight position={[-5, 2, -4]} intensity={40} color="#5aa0ff" />
@@ -651,7 +722,9 @@ export default function MascotScene({ lite = false }: { lite?: boolean }) {
     if (down.current.moved < 6 && performance.now() - down.current.t < 450) hello();
   }
 
-  const frameloop = !active ? "never" : reduced && !dragging ? "demand" : "always";
+  const moving = !reduced || dragging;
+  const frameloop = !active ? "never" : moving && !lite ? "always" : "demand";
+  useCpuPace(lite && active && moving, () => invalidateRef.current(), (beat) => beat % 2 === 1);
 
   return (
     <div
@@ -684,15 +757,15 @@ export default function MascotScene({ lite = false }: { lite?: boolean }) {
     >
       <Boundary>
         <Canvas
-          dpr={lite ? 0.75 : [1, 1.75]}
+          dpr={[1, lite ? 1.25 : 1.75]}
           camera={{ position: [0, 0.25, 10.4], fov: 30 }}
-          gl={{ alpha: true, antialias: !lite, powerPreference: "high-performance" }}
+          gl={{ alpha: true, antialias: true, powerPreference: "high-performance" }}
           frameloop={frameloop}
           style={{ position: "absolute", inset: 0 }}
           aria-hidden
         >
           <Suspense fallback={null}>
-            <Mascot ctl={ctl} still={reduced} onInvalidate={onInvalidate} onPlace={place} />
+            <Mascot ctl={ctl} still={reduced} onInvalidate={onInvalidate} onPlace={place} lite={lite} />
           </Suspense>
         </Canvas>
       </Boundary>

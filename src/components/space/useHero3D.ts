@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 /** "checking" until the browser has been asked; the server always renders that. */
 export type Gpu = "checking" | "yes" | "no";
@@ -47,6 +47,30 @@ export function canDrawOnCpu(): boolean {
   } catch {
     return false;
   }
+}
+
+/**
+ * Without a graphics card the globe and the mascot share one processor, and
+ * drawing both in the same frame is what makes the page stutter. This gives each
+ * its own frames of a shared 60-a-second beat: `mine` says which beats are its.
+ */
+export function useCpuPace(on: boolean, draw: () => void, mine: (beat: number) => boolean) {
+  const latest = useRef({ draw, mine });
+  latest.current = { draw, mine };
+  useEffect(() => {
+    if (!on) return;
+    let raf = 0;
+    let last = -1;
+    const tick = (now: number) => {
+      raf = requestAnimationFrame(tick);
+      const beat = Math.floor((now * 60) / 1000 + 0.5);
+      if (beat === last) return; // a 120 Hz screen asks twice per beat
+      last = beat;
+      if (latest.current.mine(beat)) latest.current.draw();
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [on]);
 }
 
 /** True once the page has finished loading and the browser has a quiet moment. */
