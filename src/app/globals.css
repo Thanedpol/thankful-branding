@@ -309,6 +309,12 @@ body {
   color: rgb(var(--accent));
   font-family: var(--font-share-tech-mono);
 }
+/* The typography plugin prints literal backticks around inline code; readers
+   would type them as part of a command. */
+.prose-cyber code::before,
+.prose-cyber code::after {
+  content: none;
+}
 /* Comfortable WordPress-like paragraph rhythm */
 .prose-cyber :where(p) {
   margin-top: 1.15em;
