@@ -2,6 +2,7 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import BlogList from "@/components/BlogList";
 import LatestNews from "@/components/LatestNews";
+import DonateBox from "@/components/DonateBox";
 import Reveal from "@/components/Reveal";
 import T from "@/components/T";
 import JsonLd from "@/components/JsonLd";
@@ -79,7 +80,9 @@ export default async function BlogIndex() {
             <div className="min-w-0">
               <BlogList posts={list} withSidebar />
             </div>
-            <div className="lg:mt-10">
+            {/* Same rail as a post: Donate scrolls away, Latest News stays sticky. */}
+            <div className="space-y-6 lg:mt-10">
+              <DonateBox list />
               <LatestNews posts={list.slice(0, 5)} />
             </div>
           </div>

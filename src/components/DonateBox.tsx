@@ -4,12 +4,12 @@ import Image from "next/image";
 import { useT } from "@/components/providers/AppProvider";
 
 /**
- * Donate box for the blog post side rail: a static PromptPay (Thai QR) image.
+ * Donate box for the side rail of blog posts and the blog list: a static PromptPay (Thai QR) image.
  * Money goes straight from the reader's bank app to the owner's account, so
  * there is no payment code here. "Save" is for phone readers, who cannot scan
  * their own screen: they save the picture and open it in their bank app.
  */
-export default function DonateBox() {
+export default function DonateBox({ list = false }: { list?: boolean }) {
   const t = useT();
   return (
     <section className="glass overflow-hidden" aria-labelledby="donate-heading">
@@ -37,7 +37,7 @@ export default function DonateBox() {
       </div>
 
       <div className="px-5 py-5">
-        <p className="text-sm leading-relaxed text-muted">{t("blog.donate.body")}</p>
+        <p className="text-sm leading-relaxed text-muted">{t(list ? "blog.donate.bodyList" : "blog.donate.body")}</p>
 
         <div className="mx-auto mt-4 max-w-[240px] overflow-hidden rounded-xl bg-white p-2">
           <Image
