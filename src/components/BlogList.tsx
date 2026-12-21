@@ -1,8 +1,8 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import BlogCard from "@/components/BlogCard";
+import OnQueryCleared from "@/components/OnQueryCleared";
 import Pagination from "@/components/Pagination";
 import Reveal from "@/components/Reveal";
 import { useT } from "@/components/providers/AppProvider";
@@ -93,17 +93,6 @@ function SparkIcon() {
       <path d="M12 2l2.1 6.4a2 2 0 0 0 1.4 1.4L22 12l-6.5 2.2a2 2 0 0 0-1.4 1.4L12 22l-2.1-6.4a2 2 0 0 0-1.4-1.4L2 12l6.5-2.2a2 2 0 0 0 1.4-1.4z" />
     </svg>
   );
-}
-
-/** Calls `onClear` when the address loses its query string, e.g. a click on the
- *  "Blog" menu link while on page 4. Kept apart, inside <Suspense>, because
- *  useSearchParams opts its subtree out of static rendering. */
-function OnQueryCleared({ onClear }: { onClear: () => void }) {
-  const empty = useSearchParams().toString() === "";
-  useEffect(() => {
-    if (empty) onClear();
-  }, [empty, onClear]);
-  return null;
 }
 
 /** Posts per page of the grid. */
@@ -252,9 +241,7 @@ export default function BlogList({
 
   return (
     <>
-      <Suspense fallback={null}>
-        <OnQueryCleared onClear={reset} />
-      </Suspense>
+      <OnQueryCleared onClear={reset} />
       <div ref={topRef} className="mt-10 flex scroll-mt-28 flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         {/* Fixed category filters */}
         <div

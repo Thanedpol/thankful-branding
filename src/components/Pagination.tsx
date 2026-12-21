@@ -21,11 +21,14 @@ export default function Pagination({
   total,
   hrefFor,
   onPage,
+  label,
 }: {
   page: number;
   total: number;
   hrefFor: (page: number) => string;
   onPage: (page: number) => void;
+  /** Names the bar for screen readers; defaults to the blog's. */
+  label?: string;
 }) {
   const t = useT();
   if (total <= 1) return null;
@@ -56,7 +59,7 @@ export default function Pagination({
 
   return (
     <nav
-      aria-label={t("blog.page.label")}
+      aria-label={label ?? t("blog.page.label")}
       className="mt-10 flex flex-wrap items-center justify-between gap-x-3 gap-y-4"
     >
       {step(page - 1, "prev", <>← {t("blog.page.prev")}</>)}

@@ -1,6 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import OnQueryCleared from "@/components/OnQueryCleared";
+import Pagination from "@/components/Pagination";
+import { AI_LOGOS } from "@/lib/ai-logos";
 import { AI_CATEGORIES, type AiCategory, type AiOrigin, type AiTool } from "@/lib/ai-directory";
 
 type OriginFilter = "all" | AiOrigin;
@@ -27,37 +30,70 @@ function matches(text: string, query: string) {
     .every((word) => text.includes(word));
 }
 
+/** Tools per page. */
+const PAGE_SIZE = 30;
+
 export default function AiDirectory({ tools }: { tools: AiTool[] }) {
-  const [query, setQuery] = useState("");
-  const [origin, setOrigin] = useState<OriginFilter>("all");
-  const [cat, setCat] = useState<AiCategory | null>(null);
+  const [query, setQueryOnly] = useState("");
+  const [origin, setOriginOnly] = useState<OriginFilter>("all");
+  const [cat, setCatOnly] = useState<AiCategory | null>(null);
+  const [page, setPage] = useState(1);
+  // A new search or filter always starts from its first page.
+  const setQuery = (v: string) => (setQueryOnly(v), setPage(1));
+  const setOrigin = (v: OriginFilter) => (setOriginOnly(v), setPage(1));
+  const setCat = (v: AiCategory | null) => (setCatOnly(v), setPage(1));
+  const results = useRef<HTMLDivElement>(null);
+  const lastQs = useRef(""); // the query string this list last read or wrote
   const input = useRef<HTMLInputElement>(null);
   const ready = useRef(false);
 
   const indexed = useMemo(() => tools.map((t) => ({ t, text: haystack(t) })), [tools]);
 
-  // A shared link restores its search: ?q=…&from=th&cat=voice
+  // A shared link restores its search: ?q=…&from=th&cat=voice&page=2
   useEffect(() => {
     const p = new URLSearchParams(window.location.search);
     const from = p.get("from");
     const c = p.get("cat");
-    setQuery(p.get("q") ?? "");
-    if (from === "th" || from === "intl") setOrigin(from);
-    if (AI_CATEGORIES.some((x) => x.id === c)) setCat(c as AiCategory);
+    setQueryOnly(p.get("q") ?? "");
+    if (from === "th" || from === "intl") setOriginOnly(from);
+    if (AI_CATEGORIES.some((x) => x.id === c)) setCatOnly(c as AiCategory);
+    setPage(Math.max(1, Math.floor(Number(p.get("page"))) || 1));
+    lastQs.current = p.toString();
   }, []);
+
+  /** The query string for page `n` under the current filters ("" for none). */
+  const queryFor = useCallback(
+    (n: number) => {
+      const p = new URLSearchParams();
+      if (query.trim()) p.set("q", query.trim());
+      if (origin !== "all") p.set("from", origin);
+      if (cat) p.set("cat", cat);
+      if (n > 1) p.set("page", String(n));
+      return p.toString();
+    },
+    [query, origin, cat]
+  );
 
   useEffect(() => {
     if (!ready.current) {
       ready.current = true;
       return;
     }
-    const p = new URLSearchParams();
-    if (query.trim()) p.set("q", query.trim());
-    if (origin !== "all") p.set("from", origin);
-    if (cat) p.set("cat", cat);
-    const qs = p.toString();
-    window.history.replaceState(window.history.state, "", qs ? `?${qs}` : window.location.pathname);
-  }, [query, origin, cat]);
+    const qs = queryFor(page);
+    lastQs.current = qs;
+    // null, not history.state: Next only updates useSearchParams for the former.
+    window.history.replaceState(null, "", qs ? `?${qs}` : window.location.pathname);
+  }, [queryFor, page]);
+
+  // A plain /ai-tools link was followed (not our own write): start over.
+  const startOver = useCallback(() => {
+    if (lastQs.current === "") return;
+    lastQs.current = "";
+    setQueryOnly("");
+    setOriginOnly("all");
+    setCatOnly(null);
+    setPage(1);
+  }, []);
 
   // "/" jumps to the search box, Esc clears it.
   useEffect(() => {
@@ -80,6 +116,13 @@ export default function AiDirectory({ tools }: { tools: AiTool[] }) {
   const catCount = (id: AiCategory) =>
     byQuery.filter((x) => x.t.cats.includes(id) && (origin === "all" || x.t.origin === origin)).length;
 
+  const pageCount = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
+  const current = Math.min(page, pageCount);
+  const goToPage = (n: number) => {
+    setPage(n);
+    results.current?.scrollIntoView({ block: "start" });
+  };
+
   const filtered = query.trim() !== "" || origin !== "all" || cat !== null;
   const reset = () => {
     setQuery("");
@@ -90,6 +133,7 @@ export default function AiDirectory({ tools }: { tools: AiTool[] }) {
 
   return (
     <div>
+      <OnQueryCleared onClear={startOver} />
       <div role="search" className="glass !rounded-2xl p-4 sm:p-5">
         <label htmlFor="ai-q" className="sr-only">
           ค้นหาเครื่องมือ AI
@@ -167,9 +211,10 @@ export default function AiDirectory({ tools }: { tools: AiTool[] }) {
         </div>
       </div>
 
-      <div className="mt-5 flex min-h-8 flex-wrap items-center justify-between gap-3">
+      <div ref={results} className="mt-5 flex min-h-8 scroll-mt-24 flex-wrap items-center justify-between gap-3">
         <p role="status" className="text-sm text-muted">
           พบ <span className="font-semibold text-ink">{shown.length}</span> จาก {tools.length} รายการ
+          {pageCount > 1 && ` · หน้า ${current} จาก ${pageCount}`}
         </p>
         {filtered && (
           <button type="button" onClick={reset} className="text-sm text-cyan hover:underline">
@@ -187,9 +232,11 @@ export default function AiDirectory({ tools }: { tools: AiTool[] }) {
           </button>
         </div>
       ) : (
+        // Every tool stays in the HTML, other pages hidden, so crawlers that run
+        // no JavaScript still see the whole directory.
         <ul className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {shown.map((t) => (
-            <li key={t.url}>
+          {shown.map((t, i) => (
+            <li key={t.url} hidden={Math.floor(i / PAGE_SIZE) + 1 !== current}>
               <a
                 href={t.url}
                 target="_blank"
@@ -197,14 +244,27 @@ export default function AiDirectory({ tools }: { tools: AiTool[] }) {
                 className="glass group flex h-full flex-col !rounded-2xl p-5 transition-transform hover:-translate-y-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan"
               >
                 <span className="flex items-start gap-3">
-                  <span
-                    aria-hidden
-                    className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl font-display text-lg font-bold ${
-                      t.origin === "th" ? "bg-amber-400/15 text-amber-500" : "bg-cyan/15 text-cyan"
-                    }`}
-                  >
-                    {t.name.charAt(0)}
-                  </span>
+                  {AI_LOGOS[t.url] ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={AI_LOGOS[t.url]}
+                      alt=""
+                      width={48}
+                      height={48}
+                      loading="lazy"
+                      decoding="async"
+                      className="h-12 w-12 shrink-0 rounded-xl ring-1 ring-line/15"
+                    />
+                  ) : (
+                    <span
+                      aria-hidden
+                      className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl font-display text-lg font-bold ${
+                        t.origin === "th" ? "bg-amber-400/15 text-amber-500" : "bg-cyan/15 text-cyan"
+                      }`}
+                    >
+                      {t.name.charAt(0)}
+                    </span>
+                  )}
                   <span className="min-w-0">
                     <span className="block font-display text-base font-bold leading-snug text-ink group-hover:text-cyan">
                       {t.name}
@@ -233,6 +293,17 @@ export default function AiDirectory({ tools }: { tools: AiTool[] }) {
           ))}
         </ul>
       )}
+
+      <Pagination
+        page={current}
+        total={pageCount}
+        label="เปลี่ยนหน้าคลัง AI"
+        hrefFor={(n) => {
+          const qs = queryFor(n);
+          return qs ? `/ai-tools?${qs}` : "/ai-tools";
+        }}
+        onPage={goToPage}
+      />
     </div>
   );
 }
