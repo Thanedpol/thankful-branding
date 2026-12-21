@@ -16,7 +16,7 @@
 | Thankful | คำอังกฤษทั่วไป แข่งยากมาก | Organic | หน้าแรก, YouTube @Thankful2026, TikTok @thankful63 |
 | Thankful AI | มี แต่ผลอื่นปนอยู่ | Organic, AIO, GEO | หน้าแรก |
 | Thankful ข่าว AI | ยังไม่ได้ตรวจ | Organic, GEO | หน้าแรก, /blog |
-| Thankful2026 | ยังไม่ได้ตรวจ | Organic | YouTube, หน้าแรก |
+| @thankful2026 และ Thankful2026 | ยังไม่ได้ตรวจ | Organic, GEO | YouTube, หน้าแรก ใช้คำนี้เป็นตัวหลักเมื่อค้น Thankful แล้วไม่เจอ |
 | Thankful คืออะไร | ยังไม่ได้ตรวจ | AEO, GEO | หน้าแรก (FAQ) |
 | Thank Thanedpol | ไม่มีคำแนะนำ | Organic, AIO, GEO | หน้าแรก, /about |
 | ธเนศพล เดชาดวงสกุล | ยังไม่ได้ตรวจ | Organic, AIO, GEO | /about |
