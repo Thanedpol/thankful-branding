@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import BlogCard from "@/components/BlogCard";
+import Pagination from "@/components/Pagination";
 import Reveal from "@/components/Reveal";
 import { useT } from "@/components/providers/AppProvider";
 import type { BlogPreview } from "@/lib/types";
@@ -93,7 +95,22 @@ function SparkIcon() {
   );
 }
 
-/** Blog grid with fixed category filters and a title/tag search box.
+/** Calls `onClear` when the address loses its query string, e.g. a click on the
+ *  "Blog" menu link while on page 4. Kept apart, inside <Suspense>, because
+ *  useSearchParams opts its subtree out of static rendering. */
+function OnQueryCleared({ onClear }: { onClear: () => void }) {
+  const empty = useSearchParams().toString() === "";
+  useEffect(() => {
+    if (empty) onClear();
+  }, [empty, onClear]);
+  return null;
+}
+
+/** Posts per page of the grid. */
+const PAGE_SIZE = 10;
+
+/** Blog grid with fixed category filters and a title/tag search box,
+ *  paged PAGE_SIZE at a time.
  *  `withSidebar` caps the grid at two columns so it fits beside a side rail. */
 export default function BlogList({
   posts,
@@ -107,6 +124,8 @@ export default function BlogList({
   const [active, setActive] = useState<string | null>(null); // category key, or null = all
   const [activeTool, setActiveTool] = useState<string | null>(null); // AI tool key
   const [query, setQuery] = useState("");
+  const [page, setPage] = useState(1);
+  const topRef = useRef<HTMLDivElement>(null);
 
   const q = query.trim().toLowerCase();
 
@@ -118,18 +137,34 @@ export default function BlogList({
   // opts the whole subtree out of static rendering, which would strip every
   // post card out of the prerendered HTML that Google (and the first paint) get.
   const urlRead = useRef(false);
+  const lastQs = useRef(""); // the query string this list last read or wrote
   useEffect(() => {
     const p = new URLSearchParams(window.location.search);
     const cat = p.get("cat");
     const tool = p.get("tool");
     const q0 = p.get("q");
     if (q0) setQuery(q0);
+    setPage(Math.max(1, Math.floor(Number(p.get("page"))) || 1));
     if (tool) setActiveTool(tool);
     // A shared ?tool= link implies the AI category — that's where the tool's
     // chip lives, so without it the grid would filter with nothing saying why.
     setActive(cat || (tool ? "ai" : null));
+    lastQs.current = p.toString();
     urlRead.current = true;
   }, []);
+
+  /** The query string for page `n` under the current filters ("" for none). */
+  const queryFor = useCallback(
+    (n: number) => {
+      const next = new URLSearchParams();
+      if (query.trim()) next.set("q", query.trim());
+      if (active) next.set("cat", active);
+      if (activeTool) next.set("tool", activeTool);
+      if (n > 1) next.set("page", String(n));
+      return next.toString();
+    },
+    [query, active, activeTool]
+  );
 
   // Write back, debounced so typing doesn't hammer the history API.
   // replaceState (not router.replace) because this filtering is entirely
@@ -139,17 +174,14 @@ export default function BlogList({
   // the URL already says this, so a shared link isn't rewritten on arrival.
   useEffect(() => {
     if (!urlRead.current) return;
-    const next = new URLSearchParams();
-    if (query.trim()) next.set("q", query.trim());
-    if (active) next.set("cat", active);
-    if (activeTool) next.set("tool", activeTool);
-    const qs = next.toString();
+    const qs = queryFor(page);
     if (qs === window.location.search.replace(/^\?/, "")) return;
     const id = setTimeout(() => {
+      lastQs.current = qs;
       window.history.replaceState(null, "", qs ? `?${qs}` : window.location.pathname);
     }, 300);
     return () => clearTimeout(id);
-  }, [query, active, activeTool]);
+  }, [query, active, activeTool, page, queryFor]);
 
   // Post count per AI tool (across all posts, like the reference), newest-heavy
   // tools first. Only tools we've actually written about appear.
@@ -187,6 +219,24 @@ export default function BlogList({
     return list;
   }, [posts, active, activeTool, q]);
 
+  // A plain /blog link was followed (not our own write): start over.
+  const reset = useCallback(() => {
+    if (!urlRead.current || lastQs.current === "") return;
+    lastQs.current = "";
+    setQuery("");
+    setActive(null);
+    setActiveTool(null);
+    setPage(1);
+  }, []);
+
+  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const current = Math.min(page, pageCount);
+
+  const goToPage = (n: number) => {
+    setPage(n);
+    topRef.current?.scrollIntoView({ block: "start" });
+  };
+
   if (posts.length === 0) {
     return (
       <p className="mt-12 font-mono text-sm text-muted">{t("blog.empty")}</p>
@@ -202,7 +252,10 @@ export default function BlogList({
 
   return (
     <>
-      <div className="mt-10 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+      <Suspense fallback={null}>
+        <OnQueryCleared onClear={reset} />
+      </Suspense>
+      <div ref={topRef} className="mt-10 flex scroll-mt-28 flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         {/* Fixed category filters */}
         <div
           className="flex flex-wrap gap-2"
@@ -214,6 +267,7 @@ export default function BlogList({
             onClick={() => {
               setActive(null);
               setActiveTool(null);
+              setPage(1);
             }}
             aria-pressed={active === null}
             className={chipCls(active === null)}
@@ -227,6 +281,7 @@ export default function BlogList({
               onClick={() => {
                 setActive(c.key);
                 setActiveTool(null);
+                setPage(1);
               }}
               aria-pressed={active === c.key}
               className={chipCls(active === c.key)}
@@ -254,7 +309,10 @@ export default function BlogList({
           <input
             type="search"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setPage(1);
+            }}
             placeholder={t("blog.search.placeholder")}
             aria-label={t("blog.search.placeholder")}
             className="w-full rounded-full border border-line/10 bg-surface/[0.04] py-2 pl-10 pr-4 font-mono text-xs text-ink outline-none transition-colors placeholder:text-muted focus:border-cyan/50"
@@ -280,7 +338,10 @@ export default function BlogList({
                 <button
                   key={tool.key}
                   type="button"
-                  onClick={() => setActiveTool(on ? null : tool.key)}
+                  onClick={() => {
+                    setActiveTool(on ? null : tool.key);
+                    setPage(1);
+                  }}
                   aria-pressed={on}
                   title={`${tool.label} · ${count} บทความ`}
                   style={
@@ -312,10 +373,12 @@ export default function BlogList({
       )}
 
       {/* key on the active filters replays the reveal animation when switching
-          (kept off `query` so the grid doesn't flicker while typing) */}
+          (kept off `query` so the grid doesn't flicker while typing).
+          Every post stays in the HTML, with the other pages hidden, so crawlers
+          that run no JavaScript still find a link to each article. */}
       <div
         key={`${active ?? "all"}|${activeTool ?? "all"}`}
-        className={`mt-8 grid gap-6 pb-24 sm:grid-cols-2 ${
+        className={`mt-8 grid gap-6 sm:grid-cols-2 ${
           withSidebar ? "" : "lg:grid-cols-3"
         }`}
       >
@@ -325,11 +388,27 @@ export default function BlogList({
           </p>
         ) : (
           filtered.map((post, i) => (
-            <Reveal key={post.id} delay={i * 60} className="h-full">
+            <Reveal
+              key={post.id}
+              delay={(i % PAGE_SIZE) * 60}
+              className={Math.floor(i / PAGE_SIZE) + 1 === current ? "h-full" : "hidden"}
+            >
               <BlogCard post={post} />
             </Reveal>
           ))
         )}
+      </div>
+
+      <div className="pb-24">
+        <Pagination
+          page={current}
+          total={pageCount}
+          hrefFor={(n) => {
+            const qs = queryFor(n);
+            return qs ? `/blog?${qs}` : "/blog";
+          }}
+          onPage={goToPage}
+        />
       </div>
     </>
   );
