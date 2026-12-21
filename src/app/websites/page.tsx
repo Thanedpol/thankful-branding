@@ -15,7 +15,7 @@ import type { SiteProfile } from "@/lib/types";
 
 export const revalidate = 3600;
 
-const TITLE = "เว็บไซต์ที่สร้างเอง ฝึกภาษา ประวัติศาสตร์ Data และแอปรัฐ | Thankful";
+const TITLE = "เว็บไซต์ที่สร้างเอง ฝึกภาษา คณิต วิทย์ AI ประวัติศาสตร์ และแอปรัฐ | Thankful";
 const DESCRIPTION = `รวม ${WEBSITES.length} เว็บไซต์ที่คุณแต้ง Thank Thanedpol สร้างเอง ได้แก่ ${WEBSITES.map((w) => w.name).join(", ")} เปิดใช้ได้ฟรี พร้อมลิงก์โค้ดบน GitHub`;
 
 export const metadata: Metadata = {
