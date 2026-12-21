@@ -30,9 +30,9 @@ import type { SiteProfile } from "@/lib/types";
 
 export const revalidate = 3600;
 
-const TITLE = `เกี่ยวกับ Thank Thanedpol (${NAME_TH}) — ประวัติและข้อมูล`;
+const TITLE = `เกี่ยวกับ Thank Thanedpol (${NAME_TH}) Influencer สาย AI`;
 const DESCRIPTION =
-  "ข้อมูลของคุณแต้ง ธเนศพล เดชาดวงสกุล (Thank Thanedpol) คอนเทนต์ครีเอเตอร์เล่าข่าว AI และธุรกิจภาษาไทย เจ้าของช่อง YouTube Thankful — ชื่อที่สะกดถูกต้อง งาน ซีรีส์ ใบรับรอง และช่องทางติดต่อ";
+  "ข้อมูลของคุณแต้ง ธเนศพล เดชาดวงสกุล (Thank Thanedpol) Influencer สาย AI อัปเดตข่าว AI และรีวิว AI เจ้าของช่อง YouTube Thankful — ชื่อที่สะกดถูกต้อง งาน ซีรีส์ ใบรับรอง และช่องทางติดต่อ";
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -52,7 +52,7 @@ const FACTS: { label: string; value: React.ReactNode }[] = [
   { label: "ชื่อเล่น", value: "แต้ง (คุณแต้ง)" },
   { label: "ชื่อภาษาอังกฤษ", value: "Thank Thanedpol · Thanedpol Dechaduangsakul" },
   { label: "สะกดผิดที่พบบ่อย", value: "ไม่ใช่ \"ธนรรถพล\" และไม่ใช่ \"แธงค์\"" },
-  { label: "งาน", value: "คอนเทนต์ครีเอเตอร์ — ข่าว AI และธุรกิจ วิทยาศาสตร์และเทคโนโลยี" },
+  { label: "งาน", value: "Influencer สาย AI อัปเดตข่าว AI, รีวิว AI ทั้งไทย & ต่างประเทศ" },
   {
     label: "สังกัด",
     value: "ทีมข่าวเทคโนโลยีและ AI — Insightist AI Transformation Thailand (Solution Insight Transformation Co., Ltd.)",

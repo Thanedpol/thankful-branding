@@ -27,7 +27,7 @@ export const dict: Record<Locale, Dict> = {
     "nav.logout": "ออกจากระบบ",
 
     "hero.status": "◢ กำลังเชื่อมต่อโหนดส่วนตัว // สถานะ: ออนไลน์",
-    "hero.tagline": "Content Creator ทำข่าว AI & Business ทั้งไทยและต่างประเทศ · SCI & Technology",
+    "hero.tagline": "Influencer สาย AI อัปเดตข่าว AI, รีวิว AI ทั้งไทย & ต่างประเทศ",
     "hero.viewWork": "ดูผลงาน →",
     "hero.explore": "สำรวจเรื่องราว",
     "hero.youtube": "ดูบน YouTube",
@@ -57,7 +57,7 @@ export const dict: Record<Locale, Dict> = {
     "about.portfolio": "ดูพอร์ตโฟลิโอ",
     "about.heading": "เล่าเรื่อง AI & ธุรกิจ",
     "about.bio":
-      "ครีเอเตอร์สายข่าว AI และธุรกิจ เล่าเรื่องวิทยาศาสตร์ เทคโนโลยีและความเคลื่อนไหวทางธุรกิจทั้งในไทยและต่างประเทศ ให้เข้าใจง่าย ทันเหตุการณ์ และนำไปใช้ได้จริง",
+      "Influencer สาย AI อัปเดตข่าว AI และรีวิว AI ทั้งไทยและต่างประเทศ เล่าให้เข้าใจง่าย ทันเหตุการณ์ และนำไปใช้ได้จริง",
 
     "portfolio.eyebrow": "// ผลงานคัดสรร",
     "portfolio.heading": "ผลงานเด่น",
@@ -122,7 +122,7 @@ export const dict: Record<Locale, Dict> = {
     "project.visit": "เปิดดูโปรเจกต์ →",
 
     "footer.tagline": "ข่าว AI & ธุรกิจ",
-    "footer.blurb": "Content Creator เล่าข่าว AI ธุรกิจ วิทยาศาสตร์และเทคโนโลยี ทั้งในไทยและต่างประเทศ ให้เข้าใจง่ายและนำไปใช้ได้จริง",
+    "footer.blurb": "Influencer สาย AI อัปเดตข่าว AI และรีวิว AI ทั้งไทยและต่างประเทศ ให้เข้าใจง่ายและนำไปใช้ได้จริง",
     "footer.explore": "เมนู",
     "footer.follow": "ติดตาม",
     "footer.rights": "สงวนลิขสิทธิ์",
@@ -177,7 +177,7 @@ export const dict: Record<Locale, Dict> = {
     "nav.logout": "Logout",
 
     "hero.status": "◢ Initializing personal node // status: online",
-    "hero.tagline": "Content Creator — AI & Business news, Thailand & worldwide · SCI & Technology",
+    "hero.tagline": "Influencer covering AI: news updates and AI reviews, Thailand & worldwide",
     "hero.viewWork": "View Work →",
     "hero.explore": "Explore Stories",
     "hero.youtube": "Watch on YouTube",
@@ -207,7 +207,7 @@ export const dict: Record<Locale, Dict> = {
     "about.portfolio": "View Portfolio",
     "about.heading": "Telling the story of AI & Business",
     "about.bio":
-      "A content creator covering AI and business — turning science, technology and market moves in Thailand and around the world into clear, timely, useful stories.",
+      "An influencer covering AI, with news updates and AI reviews from Thailand and around the world, told clearly so you can use them.",
 
     "portfolio.eyebrow": "// Selected Work",
     "portfolio.heading": "Featured Work",
@@ -272,7 +272,7 @@ export const dict: Record<Locale, Dict> = {
     "project.visit": "Visit Project →",
 
     "footer.tagline": "AI & Business news",
-    "footer.blurb": "Content creator covering AI, business, science and technology — in Thailand and beyond, made simple and useful.",
+    "footer.blurb": "Influencer covering AI: news updates and AI reviews from Thailand and beyond, made simple and useful.",
     "footer.explore": "Explore",
     "footer.follow": "Follow",
     "footer.rights": "All rights reserved.",
@@ -327,7 +327,7 @@ export const dict: Record<Locale, Dict> = {
     "nav.logout": "退出",
 
     "hero.status": "◢ 正在初始化个人节点 // 状态：在线",
-    "hero.tagline": "内容创作者 — 报道泰国及全球的 AI 与商业新闻 · 科学与科技",
+    "hero.tagline": "AI 领域博主 — 更新泰国及全球 AI 新闻，评测 AI 产品",
     "hero.viewWork": "查看作品 →",
     "hero.explore": "探索故事",
     "hero.youtube": "在 YouTube 观看",
@@ -357,7 +357,7 @@ export const dict: Record<Locale, Dict> = {
     "about.portfolio": "查看作品集",
     "about.heading": "讲述 AI 与商业的故事",
     "about.bio":
-      "专注 AI 与商业领域的内容创作者，把泰国与全球的科学、科技和商业动态，转化为清晰、及时、实用的内容。",
+      "AI 领域博主，更新泰国及全球的 AI 新闻，评测 AI 产品，讲得清楚，用得上。",
 
     "portfolio.eyebrow": "// 精选作品",
     "portfolio.heading": "精选作品",
@@ -421,7 +421,7 @@ export const dict: Record<Locale, Dict> = {
     "project.visit": "查看项目 →",
 
     "footer.tagline": "AI 与商业新闻",
-    "footer.blurb": "内容创作者 — 报道 AI、商业、科学与科技，覆盖泰国及海外，通俗易懂、实用落地。",
+    "footer.blurb": "AI 领域博主，更新泰国及海外的 AI 新闻，评测 AI 产品，通俗易懂、实用落地。",
     "footer.explore": "导航",
     "footer.follow": "关注",
     "footer.rights": "版权所有。",

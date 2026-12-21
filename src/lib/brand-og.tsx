@@ -59,7 +59,7 @@ export function brandOgImage() {
             marginTop: 34,
           }}
         >
-          Content Creator — AI &amp; Business news · Thailand &amp; worldwide
+          Influencer covering AI · News &amp; reviews · Thailand &amp; worldwide
         </div>
       </div>
     ),

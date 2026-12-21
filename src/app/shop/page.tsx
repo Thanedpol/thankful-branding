@@ -9,9 +9,16 @@ import type { ShopProduct } from "@/lib/types";
 // minute so newly published products appear promptly.
 export const revalidate = 60;
 
+const TITLE = "ร้านค้า — Thank Thanedpol";
+const DESCRIPTION =
+  "สินค้าดิจิทัลและบริการจาก Thank Thanedpol";
+// Own canonical: without it the page inherits the layout's "/" and tells
+// search engines it is a copy of the home page.
 export const metadata = {
-  title: "ร้านค้า — Thank Thanedpol",
-  description: "สินค้าดิจิทัลและบริการจาก Thank Thanedpol",
+  title: TITLE,
+  description: DESCRIPTION,
+  alternates: { canonical: "/shop" },
+  openGraph: { title: TITLE, description: DESCRIPTION, url: "/shop", type: "website" },
 };
 
 export default async function ShopIndex() {

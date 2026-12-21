@@ -8,14 +8,14 @@ export const SITE_URL = (
 ).replace(/\/$/, "");
 
 const NAME = "Thank Thanedpol";
-export const SITE_TITLE = "Thank Thanedpol — AI, Business & Technology News";
+export const SITE_TITLE = "Thank Thanedpol — Influencer สาย AI อัปเดตข่าว AI รีวิว AI";
 const ALT_NAME = "Thanedpol Dechaduangsakul";
 /** The Thai spelling, stated outright. Without it, search and answer engines
  *  transliterate "Thanedpol" themselves and get it wrong (Google's AI Overview
  *  produced "ธนรรถพล" and the nickname "แธงค์"). */
 export const NAME_TH = "ธเนศพล เดชาดวงสกุล";
 export const NICKNAME_TH = "แต้ง";
-const ROLE = "Content Creator — AI & Business · SCI & Technology";
+const ROLE = "Influencer สาย AI อัปเดตข่าว AI, รีวิว AI ทั้งไทย & ต่างประเทศ";
 
 export const SITE_NAME = NAME;
 /** The public brand the site, the YouTube channel and the logo all carry. */
@@ -29,7 +29,7 @@ export const WEBSITE_ID = `${SITE_URL}/#website`;
 const PERSON_LINK = { "@id": PERSON_ID };
 
 export const SITE_DESCRIPTION =
-  "Thank Thanedpol (ธเนศพล เดชาดวงสกุล, คุณแต้ง) — content creator covering AI, business, science and technology news across Thailand and worldwide. Made simple, timely, and useful.";
+  "คุณแต้ง ธเนศพล เดชาดวงสกุล (Thank Thanedpol) Influencer สาย AI อัปเดตข่าว AI และรีวิว AI ทั้งไทยและต่างประเทศ เล่าเป็นภาษาไทยให้เข้าใจง่าย บนเว็บนี้และช่อง Thankful";
 
 // ── Credential / entity data (from CV) — stable facts that enrich the
 // knowledge-graph entity for Google and AI/answer engines. ───────────────────
@@ -61,9 +61,9 @@ export const CREDENTIALS: { name: string; by: string }[] = [
 const KNOWS_ABOUT = [
   "Artificial Intelligence",
   "AI News",
+  "AI Product Reviews",
   "Business",
   "Science and Technology",
-  "Content Creation",
   "Copywriting",
   "Fact-checking",
   "Applied Mathematics",
@@ -99,6 +99,10 @@ export function personJsonLd(profile: SiteProfile | null) {
     url: SITE_URL,
     jobTitle: profile?.headline ?? ROLE,
     description: profile?.long_bio ?? undefined,
+    // "AI influencer" often means a computer-generated character; say plainly
+    // that this is a person whose subject is AI.
+    disambiguatingDescription:
+      "A real person in Thailand: an influencer who covers AI news and reviews AI products. Not a virtual or AI-generated influencer.",
     email: "mailto:thank.2643@gmail.com",
     image: profile?.avatar_url
       ? new URL(profile.avatar_url, SITE_URL).toString()
@@ -150,7 +154,7 @@ export function brandJsonLd() {
     url: SITE_URL,
     logo: `${SITE_URL}/thankful-logo.png`,
     description:
-      "Thai-language AI, business, science and technology news and explainers by Thank Thanedpol — on the web and on YouTube.",
+      "Thai-language AI news updates and AI reviews, from Thailand and worldwide, by Thank Thanedpol — on the web, YouTube and TikTok.",
     founder: PERSON_LINK,
     // The channel and the TikTok account both carry the brand's own name.
     sameAs: [YT_CHANNEL_URL, ...SOCIAL_PROFILES.filter((p) => p.platform === "tiktok").map((p) => p.url)],
@@ -224,7 +228,11 @@ export function blogPostingJsonLd(post: BlogPost | BlogPreview) {
 export const FAQ_ITEMS: { q: string; a: string }[] = [
   {
     q: "Thank Thanedpol คือใคร?",
-    a: "Thank Thanedpol คือคุณแต้ง ธเนศพล เดชาดวงสกุล (Thanedpol Dechaduangsakul) คอนเทนต์ครีเอเตอร์ที่เล่าข่าว AI ธุรกิจ วิทยาศาสตร์และเทคโนโลยีเป็นภาษาไทย ทั้งในไทยและต่างประเทศ ให้เข้าใจง่ายและนำไปใช้ได้จริง ทำช่อง YouTube ชื่อ Thankful (@Thankful2026) และเป็นทีมข่าวเทคโนโลยีและ AI ของ Insightist AI Transformation Thailand",
+    a: "Thank Thanedpol คือคุณแต้ง ธเนศพล เดชาดวงสกุล (Thanedpol Dechaduangsakul) Influencer สาย AI ที่อัปเดตข่าว AI และรีวิว AI ทั้งไทยและต่างประเทศ เป็นภาษาไทยที่เข้าใจง่ายและนำไปใช้ได้จริง ทำช่อง YouTube ชื่อ Thankful (@Thankful2026) และเป็นทีมข่าวเทคโนโลยีและ AI ของ Insightist AI Transformation Thailand",
+  },
+  {
+    q: "Influencer สาย AI ของช่อง Thankful ทำอะไรบ้าง?",
+    a: "คุณแต้งอัปเดตข่าว AI รีวิวแอปฯ และ Platform ที่มี AI และไปสรุปงาน Event ที่มีเรื่อง AI ทั้งไทยและต่างประเทศ ลงใน YouTube (@Thankful2026) TikTok (@thankful63) และบทความบนเว็บนี้ คุณแต้งเป็นคนจริง ไม่ใช่ตัวละครเสมือนที่สร้างด้วย AI ถ้าอยากให้รีวิวหรือสรุปงาน ดูราคาเริ่มต้นได้ที่หน้า Sponsor",
   },
   {
     q: "Thank Thanedpol ชื่อภาษาไทยสะกดอย่างไร?",
@@ -361,17 +369,17 @@ export function creativeWorkJsonLd(opts: {
 // checkable facts, in the shape answer engines lift whole (≈40–80 words).
 // Shown on the home page (About) and on /about, and marked speakable.
 
-export const WHO_IS_TH = `Thank Thanedpol หรือคุณแต้ง ธเนศพล เดชาดวงสกุล (Thanedpol Dechaduangsakul) คือคอนเทนต์ครีเอเตอร์ที่เล่าข่าว AI และธุรกิจเป็นภาษาไทย ให้เข้าใจง่ายและนำไปใช้ได้จริง เป็นเจ้าของช่อง YouTube Thankful (@Thankful2026) ที่มี ${SERIES.length} ซีรีส์ เช่น AI ฉับไว News และ AI Apps และทำงานในทีมข่าวเทคโนโลยีและ AI ของ Insightist AI Transformation Thailand`;
+export const WHO_IS_TH = `Thank Thanedpol หรือคุณแต้ง ธเนศพล เดชาดวงสกุล (Thanedpol Dechaduangsakul) คือ Influencer สาย AI (อินฟลูเอนเซอร์สาย AI) ที่อัปเดตข่าว AI และรีวิว AI ทั้งไทยและต่างประเทศ เป็นภาษาไทยที่เข้าใจง่ายและนำไปใช้ได้จริง เป็นเจ้าของช่อง YouTube Thankful (@Thankful2026) ที่มี ${SERIES.length} ซีรีส์ เช่น AI ฉับไว News และ AI Apps และทำงานในทีมข่าวเทคโนโลยีและ AI ของ Insightist AI Transformation Thailand`;
 
-export const WHO_IS_EN = `Thank Thanedpol (Thanedpol Dechaduangsakul; Thai: ธเนศพล เดชาดวงสกุล, nickname แต้ง) is a Thai content creator who explains AI and business news in Thai so that it is clear, timely and useful. Thank runs the Thankful YouTube channel (@Thankful2026) with ${SERIES.length} series, including AI ฉับไว News and AI Apps, writes Thai-language articles on this site, and works on the technology and AI news team at Insightist AI Transformation Thailand.`;
+export const WHO_IS_EN = `Thank Thanedpol (Thanedpol Dechaduangsakul; Thai: ธเนศพล เดชาดวงสกุล, nickname แต้ง) is a Thai influencer covering AI, who shares AI news updates and AI reviews from Thailand and worldwide, in clear and useful Thai. Thank runs the Thankful YouTube channel (@Thankful2026) with ${SERIES.length} series, including AI ฉับไว News and AI Apps, writes Thai-language articles on this site, and works on the technology and AI news team at Insightist AI Transformation Thailand.`;
 
-export const WHO_IS_ZH = `Thank Thanedpol（Thanedpol Dechaduangsakul，泰文名 ธเนศพล เดชาดวงสกุล，昵称 แต้ง）是一位泰国内容创作者，用泰语讲解泰国及全球的 AI 与商业新闻，力求清晰、及时、实用。Thank 运营 YouTube 频道 Thankful（@Thankful2026），共有 ${SERIES.length} 个系列，包括 AI ฉับไว News、AI Apps 和 Physical AI & Robotics News；在本站撰写泰语文章，并任职于 Insightist AI Transformation Thailand 的科技与 AI 新闻团队。`;
+export const WHO_IS_ZH = `Thank Thanedpol（Thanedpol Dechaduangsakul，泰文名 ธเนศพล เดชาดวงสกุล，昵称 แต้ง）是一位泰国 AI 领域博主（KOL），用泰语更新泰国及全球的 AI 新闻，并评测 AI 产品，力求清晰、实用。Thank 运营 YouTube 频道 Thankful（@Thankful2026），共有 ${SERIES.length} 个系列，包括 AI ฉับไว News、AI Apps 和 Physical AI & Robotics News；在本站撰写泰语文章，并任职于 Insightist AI Transformation Thailand 的科技与 AI 新闻团队。`;
 
 export type WhoIs = { th: string; en: string; zh: string };
 export const WHO_IS: WhoIs = { th: WHO_IS_TH, en: WHO_IS_EN, zh: WHO_IS_ZH };
 
 /** When the /about facts and the legal pages were last reviewed. */
-export const ABOUT_UPDATED = "2026-11-15";
+export const ABOUT_UPDATED = "2026-12-21";
 export const LEGAL_UPDATED = "2026-11-15";
 
 const HOME_PAGE_ID = `${SITE_URL}/#webpage`;

@@ -32,20 +32,20 @@ export function htmlToText(html: string): string {
 
 export const LLMS_INTRO = `# ${BRAND} — Thank Thanedpol
 
-> ${BRAND} is the Thai-language AI, business, science and technology news brand
-> of Thank Thanedpol (Thanedpol Dechaduangsakul): articles on this site and
-> video series on YouTube that make complex AI and business news simple,
-> timely and useful. Articles are written in Thai; the site interface is also
+> ${BRAND} is the Thai-language AI news and AI review brand of Thank Thanedpol
+> (Thanedpol Dechaduangsakul), a Thai influencer covering AI: articles on this
+> site and video series on YouTube with AI news updates and AI reviews from
+> Thailand and worldwide. Articles are written in Thai; the site interface is also
 > available in English and Simplified Chinese.
 
 ## About
 - Brand: ${BRAND} (also "Thankful Branding"; YouTube handle @Thankful2026)
-- Person: Thank Thanedpol (Thanedpol Dechaduangsakul), content creator — AI & business news, science & technology
+- Person: Thank Thanedpol (Thanedpol Dechaduangsakul), influencer covering AI (Thai: Influencer สาย AI, อินฟลูเอนเซอร์สาย AI) — AI news updates and AI reviews, Thailand and worldwide. A real person, not a virtual or AI-generated influencer.
 - Name in Thai: ธเนศพล เดชาดวงสกุล — nickname แต้ง (คุณแต้ง), written "Thank" in English.
   Correct Thai spellings are ธเนศพล (not ธนรรถพล) and แต้ง (not แธงค์).
 - Works for: Insightist AI Transformation Thailand (Solution Insight Transformation Co., Ltd.)
 - Education: Thammasat University; Traimit Wittayalai School
-- Expertise: artificial intelligence, AI news, business, science & technology, content creation, copywriting, fact-checking
+- Expertise: artificial intelligence, AI news, AI product reviews, business, science & technology, copywriting, fact-checking
 - Languages: articles are written in Thai; the site interface is also in English and Simplified Chinese
 - Website: ${SITE_URL}
 - YouTube: ${YT_CHANNEL_URL}

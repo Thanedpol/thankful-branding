@@ -26,9 +26,9 @@ const SHOW_QUOTE_BUTTON = false;
 
 export const revalidate = 3600;
 
-const TITLE = "เปิดรับสปอนเซอร์ — Media Kit ของ Thankful (Thank Thanedpol)";
+const TITLE = "เปิดรับสปอนเซอร์ Influencer สาย AI รีวิว AI และสรุปงาน Event | Thankful";
 const DESCRIPTION =
-  "ช่อง Thankful ของ Thank Thanedpol เปิดรับสปอนเซอร์ที่เป็นบริษัทไทยหรือบริษัทที่เปิดในไทย สรุปงาน Event ที่มีเรื่อง AI เริ่มต้น 5,000 บาท และคลิปสรุปแอปฯ หรือ Platform ที่มี AI เริ่มต้น 2,000 บาทต่อคลิป พร้อมตัวเลขผู้ติดตามและยอดวิวจริง";
+  "Thank Thanedpol Influencer สาย AI จากช่อง Thankful เปิดรับสปอนเซอร์ที่เป็นบริษัทไทยหรือบริษัทที่เปิดในไทย สรุปงาน Event ที่มีเรื่อง AI เริ่มต้น 5,000 บาท และคลิปสรุปแอปฯ หรือ Platform ที่มี AI เริ่มต้น 2,000 บาทต่อคลิป พร้อมตัวเลขผู้ติดตามและยอดวิวจริง";
 
 // Who can sponsor: Thai companies, or foreign companies with an entity in Thailand.
 const ELIGIBILITY =
@@ -235,13 +235,13 @@ export default async function SponsorPage() {
           </h1>
 
           <p className="mt-8 text-lg leading-relaxed text-ink/90">
-            ผมแต้ง (Thank Thanedpol) จากช่อง Thankful เล่าข่าว AI และธุรกิจเป็นภาษาไทยบน YouTube และ TikTok
+            ผมแต้ง (Thank Thanedpol) Influencer สาย AI จากช่อง Thankful อัปเดตข่าว AI และรีวิว AI ทั้งไทยและต่างประเทศ บน YouTube และ TikTok
             ให้คนที่สนใจ AI เข้าใจเรื่องใหม่ได้เร็ว และเอาไปใช้ได้จริง ถ้าคุณมีงาน Event แอปฯ หรือ Platform
             ที่อยากให้คนกลุ่มนี้รู้จัก มาร่วมงานกันครับ เป้าหมายคือให้ได้ประโยชน์ทั้งสองฝ่าย
             คุณได้คนที่ใช่รู้จักงานของคุณ ส่วนผมได้ออกไปทำคอนเทนต์จากงานจริงต่อไป
           </p>
           <p lang="en" className="mt-4 leading-relaxed text-muted">
-            Thai-language AI and business news creator. Sponsored event recaps and app or platform explainers for a
+            Thai influencer covering AI, with news updates and AI reviews. Sponsored event recaps and app or platform explainers for a
             Thai audience interested in AI, business and technology. Open only to Thai companies and companies
             operating in Thailand.
           </p>

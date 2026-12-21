@@ -11,7 +11,17 @@ import { isSupabaseConfigured, demoPressKit } from "@/lib/demo-data";
 import type { PressKit, LogoFile } from "@/lib/types";
 
 export const revalidate = 0;
-export const metadata = { title: "Press Kit — Thank Thanedpol" };
+const TITLE = "Press Kit — Thank Thanedpol Influencer สาย AI";
+const DESCRIPTION =
+  "ข้อมูลสำหรับสื่อของ Thank Thanedpol (ธเนศพล เดชาดวงสกุล) Influencer สาย AI จากช่อง Thankful มีประวัติ รูปถ่าย โลโก้ และอีเมลติดต่อ";
+// Own canonical: without it the page inherits the layout's "/" and tells
+// search engines it is a copy of the home page.
+export const metadata = {
+  title: TITLE,
+  description: DESCRIPTION,
+  alternates: { canonical: "/press-kit" },
+  openGraph: { title: TITLE, description: DESCRIPTION, url: "/press-kit", type: "website" },
+};
 
 export default async function PressKitPage() {
   let kit: PressKit | null;

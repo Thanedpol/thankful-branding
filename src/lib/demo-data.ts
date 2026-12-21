@@ -27,9 +27,9 @@ export function isSupabaseConfigured() {
 export const demoProfile: SiteProfile = {
   id: 1,
   name: "Thank Thanedpol",
-  headline: "Content Creator ทำข่าว AI & Business ทั้งไทยและต่างประเทศ · SCI & Technology",
+  headline: "Influencer สาย AI อัปเดตข่าว AI, รีวิว AI ทั้งไทย & ต่างประเทศ",
   long_bio:
-    "ครีเอเตอร์สายข่าว AI และธุรกิจ เล่าเรื่องวิทยาศาสตร์ เทคโนโลยีและความเคลื่อนไหวทางธุรกิจทั้งในไทยและต่างประเทศ ให้เข้าใจง่าย ทันเหตุการณ์ และนำไปใช้ได้จริง",
+    "Influencer สาย AI อัปเดตข่าว AI และรีวิว AI ทั้งไทยและต่างประเทศ เล่าให้เข้าใจง่าย ทันเหตุการณ์ และนำไปใช้ได้จริง",
   avatar_url: "/profile/thank.png",
   background_reel_url: null,
   social_links: {
