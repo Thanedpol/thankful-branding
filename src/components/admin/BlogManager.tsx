@@ -10,7 +10,10 @@ import TranslateButton from "./TranslateButton";
 import { useScrollJumpGuard } from "./use-scroll-jump-guard";
 import { thrownSaveMessage } from "./save-error";
 import { useDirtyGuard } from "./use-dirty-guard";
+import { SECTION_PATH, sectionOf, withoutSectionTag, type BlogSection } from "@/lib/blog-sections";
 import type { BlogPost } from "@/lib/types";
+
+const SECTION_LABEL: Record<BlogSection, string> = { ai: "AI", data: "Data & Marketing" };
 
 const field =
   "w-full rounded-lg border border-line/10 bg-surface/[0.03] px-3 py-2 text-sm text-ink placeholder:text-ink/30 outline-none focus:border-cyan/50";
@@ -18,16 +21,18 @@ const field =
 export default function BlogManager({ posts }: { posts: BlogPost[] }) {
   const [editing, setEditing] = useState<BlogPost | "new" | null>(null);
   const [query, setQuery] = useState("");
+  const [section, setSection] = useState<BlogSection | null>(null); // null = both
 
   const q = query.trim().toLowerCase();
+  const inSection = section ? posts.filter((p) => sectionOf(p) === section) : posts;
   const filtered = q
-    ? posts.filter(
+    ? inSection.filter(
         (p) =>
           p.title.toLowerCase().includes(q) ||
           p.slug.toLowerCase().includes(q) ||
           p.tags.some((t) => t.toLowerCase().includes(q))
       )
-    : posts;
+    : inSection;
 
   return (
     <div>
@@ -44,9 +49,29 @@ export default function BlogManager({ posts }: { posts: BlogPost[] }) {
         </div>
       </div>
 
+      <div role="group" aria-label="หมวดบทความ" className="mb-4 flex flex-wrap gap-2">
+        {([null, "ai", "data"] as const).map((s) => {
+          const on = section === s;
+          const count = s ? posts.filter((p) => sectionOf(p) === s).length : posts.length;
+          return (
+            <button
+              key={s ?? "all"}
+              type="button"
+              onClick={() => setSection(s)}
+              aria-pressed={on}
+              className={`rounded-full border px-4 py-1.5 text-sm transition-colors ${
+                on ? "border-cyan/60 bg-cyan/15 text-cyan" : "border-line/15 text-muted hover:text-ink"
+              }`}
+            >
+              {s ? SECTION_LABEL[s] : "ทั้งหมด"} ({count})
+            </button>
+          );
+        })}
+      </div>
+
       {q && (
         <p className="mb-2 font-mono text-[11px] text-muted">
-          พบ {filtered.length} จาก {posts.length} บทความ
+          พบ {filtered.length} จาก {inSection.length} บทความ
         </p>
       )}
 
@@ -54,7 +79,9 @@ export default function BlogManager({ posts }: { posts: BlogPost[] }) {
         {posts.length === 0 ? (
           <p className="p-6 font-mono text-sm text-muted">No posts yet.</p>
         ) : filtered.length === 0 ? (
-          <p className="p-6 font-mono text-sm text-muted">ไม่พบบทความที่ตรงกับ “{query}”</p>
+          <p className="p-6 font-mono text-sm text-muted">
+            {q ? `ไม่พบบทความที่ตรงกับ “${query}”` : "ยังไม่มีบทความในหมวดนี้"}
+          </p>
         ) : (
           filtered.map((p) => {
             const scheduled =
@@ -89,6 +116,9 @@ export default function BlogManager({ posts }: { posts: BlogPost[] }) {
                     }`}
                   >
                     {p.is_public ? "public" : "⬡ members"}
+                  </span>
+                  <span className="rounded border border-line/15 px-1.5 py-0.5 text-ink/70">
+                    {SECTION_LABEL[sectionOf(p)]}
                   </span>
                   <span className="text-ink/30">/{p.slug}</span>
                 </p>
@@ -134,7 +164,11 @@ export default function BlogManager({ posts }: { posts: BlogPost[] }) {
       </div>
 
       {editing && (
-        <Editor item={editing === "new" ? null : editing} onClose={() => setEditing(null)} />
+        <Editor
+          item={editing === "new" ? null : editing}
+          defaultSection={section ?? "ai"}
+          onClose={() => setEditing(null)}
+        />
       )}
     </div>
   );
@@ -152,7 +186,16 @@ function Badge({ on, yes, no }: { on: boolean; yes: string; no: string }) {
   );
 }
 
-function Editor({ item, onClose }: { item: BlogPost | null; onClose: () => void }) {
+function Editor({
+  item,
+  defaultSection,
+  onClose,
+}: {
+  item: BlogPost | null;
+  /** Section a new post starts in: the one the list is showing. */
+  defaultSection: BlogSection;
+  onClose: () => void;
+}) {
   const scrollRef = useRef<HTMLDivElement>(null);
   useScrollJumpGuard(scrollRef);
   const { guardClose, formProps } = useDirtyGuard();
@@ -222,6 +265,15 @@ function Editor({ item, onClose }: { item: BlogPost | null; onClose: () => void 
         <L l="Title">
           <input name="title" required defaultValue={item?.title} className={field} />
         </L>
+        <L l="หมวด (หน้าที่บทความจะไปแสดง)">
+          <select name="section" defaultValue={item ? sectionOf(item) : defaultSection} className={field}>
+            {(["ai", "data"] as const).map((s) => (
+              <option key={s} value={s} className="bg-space">
+                {SECTION_LABEL[s]} ({SECTION_PATH[s]})
+              </option>
+            ))}
+          </select>
+        </L>
         <L l="Slug (auto from title if blank)">
           <input name="slug" defaultValue={item?.slug} className={field} />
         </L>
@@ -246,7 +298,7 @@ function Editor({ item, onClose }: { item: BlogPost | null; onClose: () => void 
           </p>
         </div>
         <L l="Tags (comma separated)">
-          <input name="tags" defaultValue={item?.tags.join(", ")} className={field} />
+          <input name="tags" defaultValue={item ? withoutSectionTag(item.tags).join(", ") : undefined} className={field} />
         </L>
 
         <L l="⏰ ตั้งเวลาเผยแพร่ (เว้นว่าง = ลงทันที / คงเวลาเดิม)">

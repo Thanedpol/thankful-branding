@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useApp } from "@/components/providers/AppProvider";
@@ -31,7 +31,7 @@ function SubToggle({
   className = "",
 }: {
   open: boolean;
-  onToggle: () => void;
+  onToggle: (e: React.MouseEvent) => void;
   controls: string;
   label: string;
   className?: string;
@@ -89,6 +89,8 @@ export default function Navbar() {
   const [open, setOpen] = useState(false);
   const [subOpen, setSubOpen] = useState<string | null>(null); // href of the open submenu
   const [logoOk, setLogoOk] = useState(true);
+  const desktopMenu = useRef<HTMLDivElement>(null);
+  const hovering = useRef(false); // a mouse is on a menu item that has a submenu
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => setEmail(data.user?.email ?? null));
@@ -107,8 +109,17 @@ export default function Navbar() {
   useEffect(() => {
     if (!subOpen) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setSubOpen(null);
+    // A touch outside the desktop menu closes it; a mouse closes it by leaving.
+    const onDown = (e: PointerEvent) => {
+      const menu = desktopMenu.current;
+      if (menu?.offsetParent && !menu.contains(e.target as Node)) setSubOpen(null);
+    };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onDown);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onDown);
+    };
   }, [subOpen]);
 
   const toggleSub = (href: string) => setSubOpen((cur) => (cur === href ? null : href));
@@ -147,9 +158,27 @@ export default function Navbar() {
           </span>
         </Link>
 
-        <div className="hidden items-center gap-4 xl:gap-6 lg:flex">
+        <div ref={desktopMenu} className="hidden items-center gap-4 xl:gap-6 lg:flex">
           {LINKS.map((l) => (
-            <div key={l.href} className="relative flex items-center">
+            <div
+              key={l.href}
+              className="relative flex items-center"
+              // Pointing at the item opens its submenu, moving away closes it.
+              onPointerEnter={(e) => {
+                if (!l.sub || e.pointerType !== "mouse") return;
+                hovering.current = true;
+                setSubOpen(l.href);
+              }}
+              onPointerLeave={(e) => {
+                if (!l.sub || e.pointerType !== "mouse") return;
+                hovering.current = false;
+                setSubOpen(null);
+              }}
+              // Tabbing past the last link closes it too.
+              onBlur={(e) => {
+                if (l.sub && !hovering.current && !e.currentTarget.contains(e.relatedTarget)) setSubOpen(null);
+              }}
+            >
               <Link
                 href={l.href}
                 className="whitespace-nowrap font-mono text-xs uppercase tracking-wider text-muted transition-colors hover:text-cyan"
@@ -159,19 +188,21 @@ export default function Navbar() {
               {l.sub && (
                 <SubToggle
                   open={subOpen === l.href}
-                  onToggle={() => toggleSub(l.href)}
+                  // With a mouse the submenu is already open by now, so a click
+                  // on the triangle must not shut it. Keyboard clicks have detail 0.
+                  onToggle={(e) => {
+                    if (hovering.current && e.detail > 0) setSubOpen(l.href);
+                    else toggleSub(l.href);
+                  }}
                   controls="nav-sub-desktop"
                   label={`${t("nav.more")} ${t(l.key)}`}
                   className="-my-1 -mr-1.5 h-7 w-6"
                 />
               )}
               {l.sub && subOpen === l.href && (
-                <>
-                  <div className="fixed inset-0 z-40" onClick={() => setSubOpen(null)} />
-                  <div
-                    id="nav-sub-desktop"
-                    className="absolute left-0 top-full z-50 mt-3 min-w-[9rem] overflow-hidden rounded-lg border border-line/10 bg-space-light shadow-lg shadow-black/30"
-                  >
+                // The padding bridges the gap, so the mouse can cross to the links.
+                <div id="nav-sub-desktop" className="absolute left-0 top-full z-50 pt-3">
+                  <div className="min-w-[9rem] overflow-hidden rounded-lg border border-line/10 bg-space-light shadow-lg shadow-black/30">
                     {l.sub.map((c) => (
                       <Link
                         key={c.href}
@@ -183,7 +214,7 @@ export default function Navbar() {
                       </Link>
                     ))}
                   </div>
-                </>
+                </div>
               )}
             </div>
           ))}

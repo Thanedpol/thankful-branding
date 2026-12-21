@@ -5,6 +5,7 @@ import { BLOG_PREVIEWS_TAG, SITE_PROFILE_TAG } from "@/lib/blog-cache";
 import { after } from "next/server";
 import { pingIndexNow } from "@/lib/indexnow";
 import { isAdminAuthed } from "@/lib/admin-auth";
+import { tagsForSection } from "@/lib/blog-sections";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { hasContent } from "@/lib/portfolio-sessions";
 import { parseHireUrl } from "@/lib/hire";
@@ -175,7 +176,10 @@ export async function saveBlog(
     excerpt: String(formData.get("excerpt") ?? "") || null,
     body: String(formData.get("body") ?? "") || null,
     cover_image_url: String(formData.get("cover_image_url") ?? "") || null,
-    tags: tagsFromString(formData.get("tags")),
+    tags: tagsForSection(
+      tagsFromString(formData.get("tags")),
+      formData.get("section") === "data" ? "data" : "ai"
+    ),
     is_public: formData.get("is_public") === "on",
     status,
     published_at: publishedAt,
