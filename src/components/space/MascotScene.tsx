@@ -9,13 +9,25 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 /**
  * "Thankie", the brand's chibi mascot (side-swept quiff, thick black glasses, sunny jacket,
  * headphones round the neck), built from plain three.js shapes with no model file. Drag to spin it all the way round, tap
- * to make it wave and hop, and its head follows the cursor. It sleeps while
+ * to make it wave and hop, and its head follows the cursor. It walks a full
+ * circle round the globe: off to the right, behind it, back out on the left, then
+ * stops there to wave. Pointing at it or dragging it makes it stand still. It sleeps while
  * offscreen or in a hidden tab, and holds still for visitors who asked for
  * less motion.
  */
 
 const TAU = Math.PI * 2;
 const JUMP_SECONDS = 0.7;
+
+// The walk: an ellipse round the globe seen from slightly above. The angle is 0
+// nearest the viewer and grows to the right; lengths are shares of the hero square.
+const HOME = -Math.PI / 2; // left of the globe, facing the viewer
+const LAP_SECONDS = 24;
+const REST_SECONDS = 4; // at home, each time round
+function spot(angle: number) {
+  const near = Math.cos(angle); // 1 in front of the globe, -1 behind it
+  return { x: 0.5 + 0.4 * Math.sin(angle), y: 0.62 + 0.06 * near, scale: 0.93 + 0.13 * near, front: near > -0.02 };
+}
 
 interface Ctl {
   yaw: number; // turn around the vertical axis, radians
@@ -26,6 +38,9 @@ interface Ctl {
   look: { x: number; y: number }; // where the pointer is, -1..1 around the mascot
   wave: number; // seconds of waving left
   jump: number; // seconds of hop left
+  angle: number; // where on the walk round the globe
+  rest: number; // seconds left standing before walking on
+  hover: boolean; // the mouse is on it
 }
 
 const SKIN = "#efc6a1";
@@ -108,9 +123,11 @@ function Mascot({
   ctl,
   still,
   onInvalidate,
+  onPlace,
 }: {
   ctl: MutableRefObject<Ctl>;
   still: boolean;
+  onPlace: (angle: number) => void;
   onInvalidate: (fn: () => void) => void;
 }) {
   const invalidate = useThree((s) => s.invalidate);
@@ -121,8 +138,9 @@ function Mascot({
   const eyes = useRef<THREE.Group>(null);
   const armR = useRef<THREE.Group>(null);
   const armL = useRef<THREE.Group>(null);
+  const legs = useRef<(THREE.Group | null)[]>([]);
   const pad = useRef<THREE.Mesh>(null);
-  const st = useRef({ t: 0, blinkAt: 2.2, blink: 0, sway: 0, wave: 0 });
+  const st = useRef({ t: 0, blinkAt: 2.2, blink: 0, sway: 0, wave: 0, walk: 0, step: 0, face: 0 });
 
   const geo = useMemo(() => {
     // thick black rectangular frames, as in the photo
@@ -225,11 +243,35 @@ function Mascot({
     const resting = !c.active && c.idle > 1.8 && Math.abs(c.vel) < 0.3;
     s.sway += ((resting && !still ? 1 : 0) - s.sway) * (1 - Math.exp(-dt * 3));
 
+    // ─ walk: on round the globe, unless someone is with it or it is resting at home ─
+    const stay = still || c.active || c.hover || c.idle < 2.5 || c.wave > 0;
+    if (!stay && c.rest > 0) c.rest -= dt;
+    const going = !stay && c.rest <= 0;
+    s.walk += ((going ? 1 : 0) - s.walk) * (1 - Math.exp(-dt * 5));
+    if (s.walk > 0.01) {
+      const from = c.angle;
+      c.angle += (TAU / LAP_SECONDS) * s.walk * dt;
+      s.step += 7.5 * s.walk * dt;
+      if (from < HOME + TAU && c.angle >= HOME + TAU) {
+        c.angle -= TAU;
+        c.rest = REST_SECONDS;
+        c.wave = 2.2;
+      }
+    }
+    onPlace(c.angle);
+    // turn the short way: along the path when walking, to the viewer when standing
+    const turn = (going ? c.angle + Math.PI / 2 : 0) - s.face;
+    s.face += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 5));
+    const swing = Math.sin(s.step) * s.walk;
+    legs.current.forEach((leg, i) => {
+      if (leg) leg.rotation.x = (i ? -1 : 1) * swing * 0.55;
+    });
+
     const g = root.current;
     let lift = 0;
     if (g) {
-      g.rotation.y = c.yaw + Math.sin(s.t * 0.7) * 0.22 * s.sway;
-      let y = still ? 0 : Math.sin(s.t * 1.5) * 0.07;
+      g.rotation.y = c.yaw + s.face + Math.sin(s.t * 0.7) * 0.22 * s.sway * (1 - s.walk);
+      let y = still ? 0 : Math.sin(s.t * 1.5) * 0.07 * (1 - s.walk) + Math.abs(Math.cos(s.step)) * 0.09 * s.walk;
       let stretch = 1;
       if (c.jump > 0) {
         const p = 1 - c.jump / JUMP_SECONDS;
@@ -266,8 +308,12 @@ function Mascot({
     if (armR.current) {
       const rest = 0.42 + (still ? 0 : Math.sin(s.t * 1.2) * 0.03);
       armR.current.rotation.z = rest + (2.55 + Math.sin(s.t * 11) * 0.35 - rest) * s.wave;
+      armR.current.rotation.x = swing * 0.6;
     }
-    if (armL.current) armL.current.rotation.z = -0.42 - (still ? 0 : Math.sin(s.t * 1.2 + 1) * 0.03);
+    if (armL.current) {
+      armL.current.rotation.z = -0.42 - (still ? 0 : Math.sin(s.t * 1.2 + 1) * 0.03);
+      armL.current.rotation.x = -swing * 0.6;
+    }
 
     // ─ glow under the feet shrinks as it hops up ─
     if (pad.current) {
@@ -296,17 +342,23 @@ function Mascot({
       </mesh>
 
       <group ref={root} position={[0, 0.2, 0]}>
-        {/* legs: denim, feet planted wide */}
-        {([-0.27, 0.27] as const).map((x) => (
-          <group key={x} position={[x, 0, 0]}>
-            <mesh position={[0, -1.4, 0]}>
+        {/* legs: denim, feet planted wide; pivot at the hip */}
+        {([-0.27, 0.27] as const).map((x, i) => (
+          <group
+            key={x}
+            ref={(el) => {
+              legs.current[i] = el;
+            }}
+            position={[x, -1.1, 0]}
+          >
+            <mesh position={[0, -0.3, 0]}>
               <capsuleGeometry args={[0.2, 0.32, 8, 14]} />
               <meshPhysicalMaterial color={JEANS} roughness={0.7} />
             </mesh>
-            <mesh geometry={geo.shoe} position={[0, -1.82, 0.08]}>
+            <mesh geometry={geo.shoe} position={[0, -0.72, 0.08]}>
               <meshPhysicalMaterial color={WHITE} roughness={0.35} clearcoat={0.6} clearcoatRoughness={0.3} />
             </mesh>
-            <mesh geometry={geo.sole} position={[0, -1.95, 0.08]}>
+            <mesh geometry={geo.sole} position={[0, -0.85, 0.08]}>
               <meshStandardMaterial color={GREEN} emissive={GREEN} emissiveIntensity={0.9} roughness={0.4} />
             </mesh>
           </group>
@@ -481,6 +533,8 @@ class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
 
 export default function MascotScene({ lite = false }: { lite?: boolean }) {
   const wrap = useRef<HTMLDivElement>(null);
+  const hint = useRef<HTMLParagraphElement>(null);
+  const size = useRef({ hero: 0, w: 0, h: 0 });
   const ctl = useRef<Ctl>({
     yaw: 0,
     vel: 0,
@@ -490,6 +544,9 @@ export default function MascotScene({ lite = false }: { lite?: boolean }) {
     look: { x: 0, y: 0 },
     wave: 2.4, // says hello on arrival
     jump: 0,
+    angle: HOME,
+    rest: REST_SECONDS,
+    hover: false,
   });
   const down = useRef({ x: 0, y: 0, t: 0, moved: 0 });
   const last = useRef({ x: 0 });
@@ -497,6 +554,21 @@ export default function MascotScene({ lite = false }: { lite?: boolean }) {
   const onInvalidate = useMemo(
     () => (fn: () => void) => {
       invalidateRef.current = fn;
+    },
+    []
+  );
+  // Moves the whole box, so the globe's canvas can cover it: behind the globe it
+  // drops below that layer (z-5 in Hero.tsx), in front it rises above.
+  const place = useMemo(
+    () => (angle: number) => {
+      const el = wrap.current;
+      const { hero, w, h } = size.current;
+      if (!el || !hero) return;
+      const p = spot(angle);
+      el.style.transform = `translate3d(${(p.x * hero - w / 2).toFixed(1)}px, ${(p.y * hero - h / 2).toFixed(1)}px, 0) scale(${p.scale.toFixed(3)})`;
+      el.style.zIndex = p.front ? "10" : "0";
+      // the hint would trail over other labels, so it shows only at home
+      if (hint.current) hint.current.style.opacity = Math.abs(angle - HOME) < 0.03 ? "1" : "0";
     },
     []
   );
@@ -511,6 +583,13 @@ export default function MascotScene({ lite = false }: { lite?: boolean }) {
     if (r) ctl.current.wave = 0;
     const el = wrap.current;
     if (!el) return;
+    const measure = () => {
+      size.current = { hero: el.parentElement?.clientWidth ?? 0, w: el.offsetWidth, h: el.offsetHeight };
+      place(ctl.current.angle);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
     let visible = true;
     const sync = () => setActive(visible && !document.hidden);
     const io = new IntersectionObserver(([e]) => {
@@ -530,11 +609,12 @@ export default function MascotScene({ lite = false }: { lite?: boolean }) {
     };
     window.addEventListener("pointermove", onMove, { passive: true });
     return () => {
+      ro.disconnect();
       io.disconnect();
       document.removeEventListener("visibilitychange", sync);
       window.removeEventListener("pointermove", onMove);
     };
-  }, []);
+  }, [place]);
 
   function hello() {
     ctl.current.wave = 2;
@@ -585,11 +665,17 @@ export default function MascotScene({ lite = false }: { lite?: boolean }) {
           hello();
         }
       }}
-      className={`relative aspect-[3/4] w-full select-none rounded-3xl outline-none focus-visible:ring-2 focus-visible:ring-[#f5c45e]/70 ${
+      className={`absolute left-0 top-0 aspect-[3/4] w-[42%] select-none rounded-3xl md:w-[36%] outline-none focus-visible:ring-2 focus-visible:ring-[#f5c45e]/70 ${
         dragging ? "cursor-grabbing" : "cursor-grab"
       }`}
       // vertical swipes still scroll the page on touch screens; horizontal ones spin the mascot
       style={{ touchAction: "pan-y" }}
+      onPointerEnter={(e) => {
+        if (e.pointerType === "mouse") ctl.current.hover = true;
+      }}
+      onPointerLeave={() => {
+        ctl.current.hover = false;
+      }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={endDrag}
@@ -606,12 +692,15 @@ export default function MascotScene({ lite = false }: { lite?: boolean }) {
           aria-hidden
         >
           <Suspense fallback={null}>
-            <Mascot ctl={ctl} still={reduced} onInvalidate={onInvalidate} />
+            <Mascot ctl={ctl} still={reduced} onInvalidate={onInvalidate} onPlace={place} />
           </Suspense>
         </Canvas>
       </Boundary>
       {!hinted && (
-        <p className="pointer-events-none absolute -bottom-1 left-2 whitespace-nowrap rounded-full border border-white/15 bg-[#050a18]/80 px-2.5 py-1 font-mono text-[10px] text-white/80 backdrop-blur-md">
+        <p
+          ref={hint}
+          className="pointer-events-none absolute -bottom-1 left-1/2 -translate-x-1/2 whitespace-nowrap transition-opacity duration-300 rounded-full border border-white/15 bg-[#050a18]/80 px-2.5 py-1 font-mono text-[10px] text-white/80 backdrop-blur-md"
+        >
           ลากหมุน · แตะทักทาย
         </p>
       )}

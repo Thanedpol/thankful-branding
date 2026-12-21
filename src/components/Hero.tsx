@@ -161,16 +161,21 @@ export default function Hero({ profile }: { profile: SiteProfile | null }) {
             no graphics card to draw them, which also skips the three.js download */}
         <div className="relative order-1 mx-auto w-[min(92vw,440px)] md:order-2 md:w-full md:max-w-[680px]">
           {gpu === "checking" && <EarthLoading />}
-          {live && <EarthScene lite={force3D} />}
+          {live && (
+            // Its own layer: Thankie walks round the globe, over this one and under it.
+            <div className="relative z-[5]">
+              <EarthScene lite={force3D} />
+            </div>
+          )}
+          {live && loaded && <MascotScene lite={force3D} />}
           {still && (
             // eslint-disable-next-line @next/next/no-img-element
             <img src="/space/earth-still.webp" alt="" width={1038} height={1038} className="aspect-square w-full" />
           )}
-          {/* Thankie floats at the lower left of the globe, over its own patch only */}
-          <div className="absolute -left-[6%] top-[34%] z-10 md:top-[40%] w-[42%] md:w-[36%]">
-            {live && loaded && <MascotScene lite={force3D} />}
-            {still && (
-              // eslint-disable-next-line @next/next/no-img-element
+          {/* the still Thankie stands at the lower left of the globe */}
+          {still && (
+            <div className="absolute -left-[6%] top-[34%] z-10 w-[42%] md:top-[40%] md:w-[36%]">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src="/space/thankie-still.webp"
                 alt="Thankie มาสคอตของ Thankful"
@@ -178,8 +183,8 @@ export default function Hero({ profile }: { profile: SiteProfile | null }) {
                 height={498}
                 className="aspect-[3/4] w-full"
               />
-            )}
-          </div>
+            </div>
+          )}
           {offer3D && (
             <div className="relative z-20 mt-3 text-center">
               <button
