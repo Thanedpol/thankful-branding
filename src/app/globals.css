@@ -448,6 +448,12 @@ body {
 .prose-cyber :where(th, td) > :where(p):last-child {
   margin-bottom: 0;
 }
+/* Phones: tighter cells, and a table that is still too wide scrolls inside itself
+   instead of stretching the page. */
+@media (max-width: 640px) {
+  .prose-cyber table { display: block; width: fit-content; max-width: 100%; overflow-x: auto; }
+  .prose-cyber :where(th, td) { padding: 0.6rem 0.45rem; font-size: 0.875rem; line-height: 1.5; }
+}
 /* Editor-only: horizontal scroll, cell selection + column resize handle */
 .ProseMirror .tableWrapper {
   overflow-x: auto;

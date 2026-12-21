@@ -13,6 +13,7 @@ import LatestNews from "@/components/LatestNews";
 import DonateBox from "@/components/DonateBox";
 import { LocalizedTitle, LocalizedExcerpt, LocalizedBody } from "@/components/BlogLocalized";
 import { blogPostingJsonLd } from "@/lib/seo";
+import { SECTION_PATH, sectionOf } from "@/lib/blog-sections";
 import { createClient } from "@/lib/supabase/server";
 import { createPublicClient } from "@/lib/supabase/public";
 import { getAllBlogPreviews, getSiteAuthorName } from "@/lib/blog-cache";
@@ -293,10 +294,10 @@ function PublishedPost({
         <div className="mx-auto grid max-w-6xl gap-10 px-6 pb-24 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-12">
           <article className="reading-surface mx-auto w-full min-w-0 max-w-3xl">
           <Link
-            href="/blog"
+            href={SECTION_PATH[sectionOf(post)]}
             className="font-mono text-xs uppercase tracking-wider text-cyan hover:text-ink"
           >
-            <T k="blog.back" />
+            <T k={sectionOf(post) === "data" ? "blog.backData" : "blog.back"} />
           </Link>
 
           <div className="mt-6 flex flex-wrap gap-2">

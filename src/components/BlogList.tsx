@@ -103,9 +103,12 @@ const PAGE_SIZE = 10;
  *  `withSidebar` caps the grid at two columns so it fits beside a side rail. */
 export default function BlogList({
   posts,
+  basePath = "/blog",
   withSidebar = false,
 }: {
   posts: BlogPreview[];
+  /** The page this list is on, for its page links. */
+  basePath?: string;
   withSidebar?: boolean;
 }) {
   const t = useT();
@@ -208,7 +211,7 @@ export default function BlogList({
     return list;
   }, [posts, active, activeTool, q]);
 
-  // A plain /blog link was followed (not our own write): start over.
+  // A plain link to this list was followed (not our own write): start over.
   const reset = useCallback(() => {
     if (!urlRead.current || lastQs.current === "") return;
     lastQs.current = "";
@@ -263,7 +266,7 @@ export default function BlogList({
           >
             {t("blog.filter.all")}
           </button>
-          {CATEGORIES.map((c) => (
+          {CATEGORIES.filter((c) => posts.some((p) => postInCategory(p, c))).map((c) => (
             <button
               key={c.key}
               type="button"
@@ -394,7 +397,7 @@ export default function BlogList({
           total={pageCount}
           hrefFor={(n) => {
             const qs = queryFor(n);
-            return qs ? `/blog?${qs}` : "/blog";
+            return qs ? `${basePath}?${qs}` : basePath;
           }}
           onPage={goToPage}
         />

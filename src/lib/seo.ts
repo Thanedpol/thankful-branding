@@ -293,12 +293,15 @@ export function breadcrumbJsonLd(crumbs: { name: string; path: string }[]) {
 }
 
 /** The /blog index — a Blog listing its recent posts. */
-export function blogListJsonLd(posts: BlogPreview[]) {
+export function blogListJsonLd(
+  posts: BlogPreview[],
+  section = { path: "/blog", name: "Blog" }
+) {
   return {
     "@context": "https://schema.org",
     "@type": "Blog",
-    name: `${NAME} — Blog`,
-    url: `${SITE_URL}/blog`,
+    name: `${NAME} — ${section.name}`,
+    url: `${SITE_URL}${section.path}`,
     description: "Thai-language articles on AI, business, science and technology.",
     inLanguage: "th",
     publisher: PERSON_REF,

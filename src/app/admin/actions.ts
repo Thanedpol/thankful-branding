@@ -81,6 +81,7 @@ function tagsFromString(s: FormDataEntryValue | null): string[] {
 function refreshPublic() {
   revalidatePath("/");
   revalidatePath("/blog");
+  revalidatePath("/data-marketing");
   revalidatePath("/press-kit");
   // Cached reads behind every article page (side rail, related posts, byline).
   revalidateTag(BLOG_PREVIEWS_TAG);
