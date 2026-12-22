@@ -74,4 +74,15 @@ export const WEBSITES: Website[] = [
     github: "https://github.com/Thanedpol/math-sci-coding-tofuture",
     image: "/websites/math-sci-coding.webp",
   },
+  {
+    id: "allthai-dialects",
+    name: "ไทยทุกถิ่น",
+    kind: "เรียนภาษากลาง อีสาน เหนือ ใต้ และภาษาวัยรุ่น",
+    detail:
+      "วางประโยคเดียวกันที่พูดได้ห้าแบบไว้ข้างกัน แตะคำไหนก็เห็นว่าอีกสี่ภาษาใช้คำอะไร มีบทเรียนไวยากรณ์ คลังคำค้นได้ทั้งคำถิ่น คำกลาง และภาษาอังกฤษ และแบบฝึกที่ให้ทวนคำที่ตอบผิด",
+    facts: ["5 ภาษา", "32 บทเรียน", "180 คำ"],
+    url: "https://thanedpol.github.io/allthai-dialects/",
+    github: "https://github.com/Thanedpol/allthai-dialects",
+    image: "/websites/allthai-dialects.webp",
+  },
 ];
