@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useT } from "@/components/providers/AppProvider";
 import type { SocialLinks } from "@/lib/types";
-import { LINKEDIN_URL, GITHUB_URL, SOCIAL_PROFILES } from "@/lib/social";
+import { LINKEDIN_URL, SOCIAL_PROFILES } from "@/lib/social";
 import { YT_CHANNEL_URL } from "@/lib/youtube";
 import Prism from "@/components/naqid/Prism";
 
@@ -38,7 +38,6 @@ export default function Footer({ social }: { social?: Partial<SocialLinks> }) {
     // Fall back to the known profiles, so pages rendered without the
     // profile row still link them (rel="me" ties them to this site).
     { label: "LinkedIn", href: social?.linkedin || LINKEDIN_URL },
-    { label: "GitHub", href: social?.github || GITHUB_URL },
     { label: "Email", href: social?.email ? `mailto:${social.email}` : undefined },
   ]
     .filter((l): l is { label: string; href: string } => Boolean(l.href))
