@@ -485,6 +485,16 @@ body {
   cursor: col-resize;
 }
 
+/* ── Third-party embeds wait for the reader (BlogLocalized.tsx) ───────────*/
+.prose-cyber .embed-gated { position: relative; }
+.prose-cyber .embed-gated iframe { visibility: hidden; }
+.prose-cyber .embed-gate {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  padding: 1.5rem; text-align: center; font-size: 0.95rem; line-height: 1.6; color: rgb(var(--text));
+  border: 1px dashed rgb(var(--line) / 0.3); border-radius: 0.75rem; background: rgb(var(--surface) / 0.05);
+}
+.prose-cyber .embed-gate:hover { border-color: rgb(var(--accent)); color: rgb(var(--accent)); }
+
 /* ── Charts and diagrams run from pasted code (lib/viz.ts) ─────────────────*/
 .blog-viz-frame { min-height: 80px; overflow: hidden; border-radius: 0.75rem; border: 1px solid rgb(var(--line) / 0.15); }
 .blog-viz-frame iframe { display: block; width: 100%; border: 0; color-scheme: light; }

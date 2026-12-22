@@ -1,10 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
+import { useT } from "@/components/providers/AppProvider";
 import Reveal from "./Reveal";
 import Toast, { type ToastState } from "./Toast";
 
 export default function ContactForm() {
+  const t = useT();
   const [loading, setLoading] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
 
@@ -78,6 +81,13 @@ export default function ContactForm() {
             <button type="submit" disabled={loading} className="btn-neon w-full">
               {loading ? "Transmitting…" : "Send Message →"}
             </button>
+            {/* PDPA: say why the details are collected, where they are asked for */}
+            <p className="text-center text-xs leading-relaxed text-muted">
+              {t("legal.contactNote")}{" "}
+              <Link href="/privacy" className="text-cyan underline underline-offset-2">
+                {t("legal.privacy")}
+              </Link>
+            </p>
           </form>
         </Reveal>
       </div>

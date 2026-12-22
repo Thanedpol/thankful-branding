@@ -5,9 +5,11 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/demo-data";
+import { useT } from "@/components/providers/AppProvider";
 
 export default function AuthForm({ mode }: { mode: "login" | "register" }) {
   const supabase = createClient();
+  const t = useT();
   const router = useRouter();
   const params = useSearchParams();
   const redirect = params.get("redirect") || "/";
@@ -115,6 +117,18 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
                 ? "Login →"
                 : "Create account →"}
           </button>
+          {mode === "register" && (
+            <p className="text-center text-xs leading-relaxed text-muted">
+              {t("legal.signupAccept")}{" "}
+              <Link href="/terms" className="text-cyan underline underline-offset-2">
+                {t("legal.terms")}
+              </Link>{" "}
+              {t("legal.signupAnd")}{" "}
+              <Link href="/privacy" className="text-cyan underline underline-offset-2">
+                {t("legal.privacy")}
+              </Link>
+            </p>
+          )}
         </form>
 
         <p className="mt-6 text-center font-mono text-xs text-muted">

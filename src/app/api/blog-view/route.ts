@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createHash } from "crypto";
+import { createHmac } from "crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/lib/demo-data";
 
@@ -45,8 +45,11 @@ export async function POST(request: Request) {
     // same reader on the same day maps to one hash (good enough for uniques).
     const ip = (request.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "0.0.0.0";
     const ua = request.headers.get("user-agent") ?? "";
+    // Keyed with a server secret: a plain hash of IP + date could be reversed by
+    // trying every IPv4 address, which the privacy policy promises can't happen.
     const daySalt = new Date().toISOString().slice(0, 10);
-    const visitorHash = createHash("sha256").update(`${ip}|${ua}|${daySalt}`).digest("hex").slice(0, 32);
+    const secret = process.env.VIEW_HASH_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+    const visitorHash = createHmac("sha256", secret).update(`${ip}|${ua}|${daySalt}`).digest("hex").slice(0, 32);
     const country = request.headers.get("x-vercel-ip-country") ?? "";
 
     // Server-side dedup: same visitor + same post within 30 minutes → don't recount.

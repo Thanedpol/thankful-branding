@@ -3,14 +3,15 @@ import Link from "next/link";
 import LegalPage from "@/components/LegalPage";
 
 /*
- * Written from what the code actually does (2026-11-15):
+ * Written from what the code actually does (2026-12-22):
  *   accounts      → Supabase Auth, email + password      (src/components/AuthForm.tsx)
  *   shop orders   → shop_orders: email, name, phone, note; payment on Stripe Checkout;
  *                   receipt and file sent by Resend      (src/app/api/shop/*)
  *   contact       → contact_messages: name, email, subject, message; Resend notification
- *   blog views    → blog_views: slug, referrer, country, SHA-256 of IP + UA + daily salt
+ *   blog views    → blog_views: slug, referrer, country, HMAC of IP + UA + day (server secret)
  *   browser       → localStorage "theme" and "locale"; Supabase session cookies
- *   embeds        → YouTube thumbnails, TikTok players (their own policies)
+ *   embeds        → YouTube (no-cookie host); every other player loads only on the reader's click
+ *   charts        → sandboxed frames that load Google Fonts and jsDelivr libraries
  * Update this page when any of those change.
  */
 
@@ -35,7 +36,7 @@ export default function PrivacyPage() {
       <ul>
         <li>
           <strong>อ่านบทความทั่วไป</strong> — ไม่ต้องสมัครสมาชิก เว็บไซต์นับยอดอ่านโดยเก็บชื่อบทความ เว็บที่คุณมาจาก
-          ประเทศ และรหัสที่คำนวณจาก IP กับชนิดเบราว์เซอร์ผสมค่าที่เปลี่ยนทุกวัน รหัสนี้ใช้นับผู้อ่านไม่ซ้ำในแต่ละวัน
+          ประเทศ และรหัสที่คำนวณจาก IP กับชนิดเบราว์เซอร์ผสมรหัสลับของเว็บไซต์และวันที่ รหัสนี้ใช้นับผู้อ่านไม่ซ้ำในแต่ละวัน
           ย้อนกลับเป็น IP ไม่ได้ และไม่ได้เก็บ IP ไว้
         </li>
         <li>
@@ -52,8 +53,21 @@ export default function PrivacyPage() {
         </li>
         <li>
           <strong>การตั้งค่าในเบราว์เซอร์</strong> — ธีมสว่าง/มืด และภาษาที่เลือก เก็บไว้ในเบราว์เซอร์ของคุณเอง
-          ส่วนสมาชิกที่เข้าสู่ระบบจะมีคุกกี้สำหรับจำการเข้าสู่ระบบ เว็บไซต์นี้ไม่ใช้คุกกี้โฆษณาหรือตัวติดตามจากภายนอก
+          ส่วนสมาชิกที่เข้าสู่ระบบจะมีคุกกี้สำหรับจำการเข้าสู่ระบบ ซึ่งจำเป็นต่อการใช้งาน เว็บไซต์นี้ไม่ใช้คุกกี้โฆษณา
+          และไม่ใช้ตัวติดตามจากภายนอก
         </li>
+        <li>
+          <strong>คลิปและโพสต์ที่ฝังจากเว็บอื่น</strong> — คลิป YouTube ใช้แบบที่ไม่เก็บคุกกี้จนกว่าคุณจะกดเล่น
+          ส่วน TikTok, Facebook, Instagram, X และผู้ให้บริการอื่น จะโหลดเมื่อคุณกดปุ่มเท่านั้น เมื่อกดแล้ว ผู้ให้บริการนั้นอาจเก็บคุกกี้
+          ตามนโยบายของตัวเอง สำหรับคลิป TikTok หน้าแรก เว็บไซต์จะจำในเบราว์เซอร์ของคุณว่าคุณเลือกให้แสดงแล้ว
+        </li>
+      </ul>
+      <h2>เก็บข้อมูลเพื่ออะไร และอาศัยฐานใดตามกฎหมาย</h2>
+      <ul>
+        <li>บัญชีสมาชิก การสั่งซื้อ และการตอบข้อความติดต่อ — เพื่อให้บริการตามที่คุณขอ (ฐานสัญญา)</li>
+        <li>นับยอดอ่าน ป้องกันการส่งข้อความรบกวน และดูแลความปลอดภัยของระบบ — ฐานประโยชน์โดยชอบด้วยกฎหมาย</li>
+        <li>เก็บหลักฐานการซื้อขายตามที่กฎหมายภาษีและบัญชีกำหนด — ฐานหน้าที่ตามกฎหมาย</li>
+        <li>เนื้อหาจากผู้ให้บริการภายนอกที่คุณกดให้โหลด — ตามความยินยอมของคุณ ถอนได้โดยลบข้อมูลเว็บไซต์ในเบราว์เซอร์</li>
       </ul>
 
       <h2>ผู้ให้บริการที่ข้อมูลผ่าน</h2>
@@ -63,10 +77,18 @@ export default function PrivacyPage() {
         <li>Stripe — รับชำระเงิน</li>
         <li>Resend — ส่งอีเมลใบเสร็จ ไฟล์ดาวน์โหลด และการแจ้งเตือนข้อความติดต่อ</li>
         <li>
-          YouTube และ TikTok — ภาพหน้าปกและวิดีโอที่ฝังบนหน้าเว็บโหลดจากผู้ให้บริการเหล่านี้
+          YouTube, TikTok และเว็บอื่นที่ฝังคลิปหรือโพสต์ไว้ — ภาพหน้าปกและวิดีโอโหลดจากผู้ให้บริการเหล่านี้
           ซึ่งมีนโยบายความเป็นส่วนตัวของตัวเอง
         </li>
+        <li>
+          Google Fonts และ jsDelivr — บางบทความมีกราฟที่โหลดฟอนต์และไลบรารีจากผู้ให้บริการเหล่านี้
+          เบราว์เซอร์ของคุณจึงส่งข้อมูลการเชื่อมต่อ เช่น IP ไปยังผู้ให้บริการตามปกติของการโหลดไฟล์
+        </li>
       </ul>
+      <p>
+        ผู้ให้บริการเหล่านี้มีเซิร์ฟเวอร์อยู่นอกประเทศไทย ข้อมูลจึงอาจถูกส่งและเก็บไว้ต่างประเทศ
+        เว็บไซต์เลือกใช้ผู้ให้บริการที่มีมาตรการคุ้มครองข้อมูลตามมาตรฐานสากล
+      </p>
       <p>เว็บไซต์นี้ไม่ขายหรือให้เช่าข้อมูลส่วนบุคคลแก่ใคร</p>
 
       <h2>เก็บไว้นานแค่ไหน</h2>

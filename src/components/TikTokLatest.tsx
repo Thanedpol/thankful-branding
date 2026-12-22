@@ -12,8 +12,9 @@ import { SOCIAL_PROFILES } from "@/lib/social";
  * embed — the same snippet TikTok's oEmbed hands out — is rendered by TikTok
  * in the visitor's browser and always shows the latest posts.
  *
- * TikTok's script and iframe load only once this row scrolls near the screen,
- * so they cost nothing to visitors who never get this far.
+ * Nothing from TikTok loads until the visitor presses the button: TikTok's
+ * player sets its own tracking cookies, which need the visitor's go-ahead
+ * (PDPA). The choice is remembered in this browser only.
  *
  * TikTok sometimes refuses to serve the embed (its "overload-protect" wall
  * answers 503). The embedded page talks to its parent with postMessage once it
@@ -24,13 +25,21 @@ import { SOCIAL_PROFILES } from "@/lib/social";
 const TIKTOK = SOCIAL_PROFILES.find((p) => p.platform === "tiktok");
 const EMBED_SRC = "https://www.tiktok.com/embed.js";
 const GIVE_UP_MS = 12_000;
+const ALLOW_KEY = "embeds.tiktok";
 
 export default function TikTokLatest() {
   const { t } = useApp();
   const ref = useRef<HTMLDivElement>(null);
   const slot = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(false);
+  const [allowed, setAllowed] = useState(false);
   const [status, setStatus] = useState<"waiting" | "ready" | "failed">("waiting");
+
+  useEffect(() => {
+    try {
+      if (localStorage.getItem(ALLOW_KEY) === "1") setAllowed(true);
+    } catch {}
+  }, []);
 
   useEffect(() => {
     const el = ref.current;
@@ -49,7 +58,7 @@ export default function TikTokLatest() {
   }, []);
 
   useEffect(() => {
-    if (!near || !slot.current || !TIKTOK) return;
+    if (!near || !allowed || !slot.current || !TIKTOK) return;
     const handle = TIKTOK.url.split("@")[1]?.replace(/\/$/, "") ?? "";
     const loading = t("latest.tiktokLoading");
     // embed.js turns this blockquote into TikTok's iframe when it runs.
@@ -80,7 +89,7 @@ export default function TikTokLatest() {
       window.removeEventListener("message", onMessage);
       window.clearTimeout(timer);
     };
-  }, [near, t]);
+  }, [near, allowed, t]);
 
   if (!TIKTOK) return null;
 
@@ -108,8 +117,26 @@ export default function TikTokLatest() {
         </a>
       </div>
 
+      {!allowed && (
+        <div className="rounded-xl border border-line/15 bg-surface/[0.04] p-5 text-center">
+          <p className="text-sm text-muted">{t("latest.tiktokAsk")}</p>
+          <button
+            type="button"
+            onClick={() => {
+              try {
+                localStorage.setItem(ALLOW_KEY, "1");
+              } catch {}
+              setAllowed(true);
+            }}
+            className="btn-ghost mt-4 !px-5 !py-2 text-xs"
+          >
+            {t("latest.tiktokShow")}
+          </button>
+        </div>
+      )}
+
       {/* No React children here: embed.js replaces this node's contents. */}
-      <div ref={slot} className="min-h-[120px] overflow-hidden rounded-xl" hidden={status === "failed"} />
+      <div ref={slot} className="min-h-[120px] overflow-hidden rounded-xl" hidden={!allowed || status === "failed"} />
 
       {status === "failed" && (
         <a
