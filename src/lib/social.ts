@@ -19,6 +19,6 @@ export const SOCIAL_PROFILES: SocialProfile[] = [
 ];
 
 /** Profiles that aren't pages of the pop-up book but belong to the same
- *  person — listed in sameAs, the footer and llms.txt. */
+ *  person — listed in sameAs, the footer and llms.txt. The owner chose not to
+ *  link GitHub anywhere on the site (2026-12-22). */
 export const LINKEDIN_URL = "https://www.linkedin.com/in/thanedpol-dechaduangsakul-64b9b5137/";
-export const GITHUB_URL = "https://github.com/Thanedpol";

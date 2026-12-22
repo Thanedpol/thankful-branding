@@ -1,6 +1,6 @@
 import type { SiteProfile, BlogPost, BlogPreview } from "@/lib/types";
 import { YT_CHANNEL_URL, SERIES, type SeriesFeed } from "@/lib/youtube";
-import { SOCIAL_PROFILES, LINKEDIN_URL, GITHUB_URL } from "@/lib/social";
+import { SOCIAL_PROFILES, LINKEDIN_URL } from "@/lib/social";
 
 /** Canonical site URL (no trailing slash). Set NEXT_PUBLIC_SITE_URL in prod. */
 export const SITE_URL = (
@@ -72,12 +72,10 @@ const KNOWS_ABOUT = [
 export function personJsonLd(profile: SiteProfile | null) {
   const social = profile?.social_links;
   const sameAs = [
-    social?.github,
     social?.linkedin,
     social?.x,
     social?.tiktok,
     social?.facebook,
-    GITHUB_URL,
     LINKEDIN_URL,
     // The YouTube channel is where most people meet the work — linking it is
     // what lets search and answer engines join the channel and this site into

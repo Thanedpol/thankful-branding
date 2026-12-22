@@ -1,7 +1,7 @@
 import { SITE_URL, BRAND } from "@/lib/seo";
 import { WEBSITES } from "@/lib/websites";
 import { SERIES, YT_CHANNEL_URL } from "@/lib/youtube";
-import { SOCIAL_PROFILES, LINKEDIN_URL, GITHUB_URL } from "@/lib/social";
+import { SOCIAL_PROFILES, LINKEDIN_URL } from "@/lib/social";
 
 /**
  * Shared pieces of /llms.txt and /llms-full.txt (https://llmstxt.org).
@@ -52,7 +52,6 @@ export const LLMS_INTRO = `# ${BRAND} — Thank Thanedpol
 - YouTube: ${YT_CHANNEL_URL}
 ${SOCIAL_PROFILES.map((p) => `- ${p.label}: ${p.url}`).join("\n")}
 - LinkedIn: ${LINKEDIN_URL}
-- GitHub: ${GITHUB_URL}
 - Facts page: ${SITE_URL}/about
 - Email: thank.2643@gmail.com
 

@@ -16,7 +16,7 @@ import {
   jsonLdGraph,
 } from "@/lib/seo";
 import { SERIES, YT_CHANNEL_URL } from "@/lib/youtube";
-import { SOCIAL_PROFILES, LINKEDIN_URL, GITHUB_URL } from "@/lib/social";
+import { SOCIAL_PROFILES, LINKEDIN_URL } from "@/lib/social";
 import { createPublicClient } from "@/lib/supabase/public";
 import { isSupabaseConfigured, demoProfile } from "@/lib/demo-data";
 import type { SiteProfile } from "@/lib/types";
@@ -87,7 +87,6 @@ const PROFILES = [
   { label: "YouTube", handle: "@Thankful2026", url: YT_CHANNEL_URL },
   ...SOCIAL_PROFILES.map((p) => ({ label: p.label, handle: p.handle, url: p.url })),
   { label: "LinkedIn", handle: "Thanedpol Dechaduangsakul", url: LINKEDIN_URL },
-  { label: "GitHub", handle: "Thanedpol", url: GITHUB_URL },
 ];
 
 const formatDate = (iso: string) =>
