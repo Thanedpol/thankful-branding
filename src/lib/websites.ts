@@ -67,13 +67,13 @@ export const WEBSITES: Website[] = [
   },
   {
     id: "math-sci-coding",
-    name: "ที่มา",
+    name: "MaSciFight",
     kind: "เรียนคณิต วิทย์ และ AI จากที่มาของสูตร",
     detail:
       "แต่ละบทเริ่มจากคำถามใกล้ตัว แล้วพาไล่ทีละขั้นจนได้สูตร มีภาพให้เลื่อนค่าแล้วเห็นผลทันที และช่วยเรียงบทตามพื้นฐานกับเวลาที่มีต่อวัน เรียนได้ตั้งแต่พื้นฐานถึงระดับมหาวิทยาลัย",
-    facts: ["223 บท", "55 ภาพโต้ตอบ", "16 เส้นทางเรียน"],
-    url: "https://thanedpol.github.io/math-sci-coding-tofuture/",
-    github: "https://github.com/Thanedpol/math-sci-coding-tofuture",
+    facts: ["คณิต 141 บท", "วิทย์ 135 บท", "AI 87 บท"],
+    url: "https://thanedpol.github.io/MaSciFight/",
+    github: "https://github.com/Thanedpol/MaSciFight",
     image: "/websites/math-sci-coding.webp",
   },
   {
