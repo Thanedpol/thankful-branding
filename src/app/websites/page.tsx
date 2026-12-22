@@ -6,6 +6,7 @@ import JsonLd from "@/components/JsonLd";
 import { SITE_URL, PERSON_ID, breadcrumbJsonLd, jsonLdGraph } from "@/lib/seo";
 import { GITHUB_URL } from "@/lib/social";
 import { WEBSITES, WEBSITES_CHECKED } from "@/lib/websites";
+import { shotSrc } from "@/lib/website-shots";
 import { createPublicClient } from "@/lib/supabase/public";
 import { isSupabaseConfigured, demoProfile } from "@/lib/demo-data";
 import type { SiteProfile } from "@/lib/types";
@@ -58,7 +59,7 @@ export default async function WebsitesPage() {
                   name: w.name,
                   url: w.url,
                   description: `${w.kind} ${w.detail}`,
-                  image: `${SITE_URL}${w.image}`,
+                  image: `${SITE_URL}${shotSrc(w)}`,
                   sameAs: w.github,
                   isAccessibleForFree: true,
                   creator: { "@id": PERSON_ID },
@@ -97,7 +98,7 @@ export default async function WebsitesPage() {
                   className="group block overflow-hidden border-b border-line/10"
                 >
                   <Image
-                    src={w.image}
+                    src={shotSrc(w)}
                     alt=""
                     width={1200}
                     height={750}

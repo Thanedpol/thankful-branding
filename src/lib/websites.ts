@@ -1,7 +1,9 @@
 /**
- * Websites Thank built, shown on /websites. To add one: put a 1200×750
- * screenshot of its home page in public/websites/ and add an entry here.
- * Figures are read from each live site; update WEBSITES_CHECKED with them.
+ * Websites Thank built, shown on /websites. To add one, add an entry here and
+ * run `node --experimental-strip-types scripts/website-shots.mjs <id>`: it takes
+ * the 1200×750 screenshot. Screenshots then follow the live sites on their own
+ * (.github/workflows/website-shots.yml). The facts are typed by hand: check them
+ * against the live site and update WEBSITES_CHECKED.
  */
 export type Website = {
   id: string;
@@ -16,7 +18,7 @@ export type Website = {
   image: string;
 };
 
-export const WEBSITES_CHECKED = "2026-12-21";
+export const WEBSITES_CHECKED = "2026-12-22";
 
 export const WEBSITES: Website[] = [
   {
@@ -35,8 +37,8 @@ export const WEBSITES: Website[] = [
     name: "ลำดับกาล",
     kind: "ประวัติศาสตร์โลกในเส้นเวลาเดียว",
     detail:
-      "ไล่ดูเหตุการณ์ตั้งแต่ยุคโบราณถึงปัจจุบัน ทั้งระดับโลกและรายประเทศ เปิดแผนที่ดูพรมแดนตามยุคได้ และเก็บเหตุการณ์ที่สนใจไว้เป็น Journey ของตัวเอง",
-    facts: ["195 เหตุการณ์", "แผนที่ตามยุค", "สลับ ค.ศ. และ พ.ศ."],
+      "ไล่ดูเหตุการณ์ตั้งแต่ยุคก่อนประวัติศาสตร์ถึงปัจจุบัน ทั้งระดับโลกและรายประเทศ อ่านเรื่องเล่าตามธีม เปิดแผนที่ดูพรมแดนตามยุค และเก็บเรื่องที่สนใจไว้อ่านหรือแชร์เป็นลิงก์ได้",
+    facts: ["1,045 เหตุการณ์", "197 ประเทศ", "แผนที่ตามยุค"],
     url: "https://thanedpol.github.io/historyforyou/",
     github: "https://github.com/Thanedpol/historyforyou",
     image: "/websites/historyforyou.webp",

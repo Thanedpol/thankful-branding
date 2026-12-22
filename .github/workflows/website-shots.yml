@@ -1,0 +1,50 @@
+# Retakes the screenshots on /websites when one of the sites changes.
+# The script compares each site's page, CSS and JavaScript with the last run,
+# so most runs find nothing to do and commit nothing.
+name: Website screenshots
+
+on:
+  schedule:
+    - cron: "17 */6 * * *" # every 6 hours
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Retake every screenshot"
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths:
+      - scripts/website-shots.mjs
+      - .github/workflows/website-shots.yml
+      - src/lib/websites.ts
+
+permissions:
+  contents: write
+
+concurrency:
+  group: website-shots
+  cancel-in-progress: false
+
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Thai fonts for any text a site leaves to the system
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-thai-tlwg fonts-noto-color-emoji > /dev/null
+      - name: Take new screenshots where a site changed
+        run: node --experimental-strip-types scripts/website-shots.mjs ${{ inputs.force && '--force' || '' }}
+      - name: Commit them
+        run: |
+          git add public/websites src/lib/website-shots.json
+          if git diff --cached --quiet; then echo "Nothing changed."; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Websites: new screenshots of the sites that changed"
+          git pull --rebase origin main
+          git push origin HEAD:main
