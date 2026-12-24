@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import Image from "@/components/SmartImage";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import Reveal from "./Reveal";

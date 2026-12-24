@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import Image from "next/image";
+import Image from "@/components/SmartImage";
 import Reveal from "./Reveal";
 import SocialPopBook from "./SocialPopBook";
 import { useT } from "@/components/providers/AppProvider";

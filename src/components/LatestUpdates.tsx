@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import Image from "next/image";
+import Image from "@/components/SmartImage";
 import Link from "next/link";
 import TikTokLatest from "./TikTokLatest";
 import { useApp } from "@/components/providers/AppProvider";

@@ -1,4 +1,4 @@
-import Image from "next/image";
+import Image from "@/components/SmartImage";
 import Link from "next/link";
 import { billingSuffix, discountPercent, formatPrice, isSoldOut } from "@/lib/shop";
 import type { ShopProduct } from "@/lib/types";

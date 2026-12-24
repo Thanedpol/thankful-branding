@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import Image from "next/image";
+import Image from "@/components/SmartImage";
 import { useT } from "@/components/providers/AppProvider";
 import { SOCIAL_PROFILES, type SocialProfile } from "@/lib/social";
 

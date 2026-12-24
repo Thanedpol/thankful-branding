@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import Image from "next/image";
+import Image from "@/components/SmartImage";
 import { savePortfolio, deletePortfolio } from "@/app/admin/actions";
 import ImageUpload from "./ImageUpload";
 import AdminSearch from "./AdminSearch";

@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import Image from "@/components/SmartImage";
 import Link from "next/link";
 import { useApp, useT } from "@/components/providers/AppProvider";
 import type { BlogPreview } from "@/lib/types";
