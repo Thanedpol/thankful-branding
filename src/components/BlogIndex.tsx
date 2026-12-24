@@ -42,7 +42,17 @@ export default async function BlogIndex({ section }: { section: BlogSection }) {
     <>
       <JsonLd
         data={[
-          blogListJsonLd(list, section === "data" ? { path, name: DATA_MARKETING_TAG } : undefined),
+          blogListJsonLd(
+            list,
+            section === "data"
+              ? {
+                  path,
+                  name: DATA_MARKETING_TAG,
+                  description:
+                    "บทความ Data & Marketing ภาษาไทย เล่าข่าวข้อมูลและการตลาดจากตัวเลขจริง พร้อมมุมการตลาดและแหล่งข้อมูลที่เปิดตรวจสอบได้",
+                }
+              : undefined
+          ),
           breadcrumbJsonLd([
             { name: "Home", path: "/" },
             { name: section === "data" ? DATA_MARKETING_TAG : "Blog", path },
