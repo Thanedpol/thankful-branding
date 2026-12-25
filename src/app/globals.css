@@ -1088,3 +1088,20 @@ body {
 .legal-prose ul { list-style: disc; padding-left: 1.25rem; }
 .legal-prose a { color: rgb(var(--accent)); }
 .legal-prose a:hover { text-decoration: underline; }
+
+/* ── CopyGuard: text can't be selected, pictures can't be dragged or saved with
+   a long press (Android's long press is blocked in the component). ────────── */
+.no-copy {
+  -webkit-user-select: none;
+  user-select: none;
+}
+.no-copy :is(input, textarea) {
+  -webkit-user-select: text;
+  user-select: text;
+}
+.no-copy img {
+  -webkit-user-drag: none;
+}
+.no-copy :is(img, a:has(img)) {
+  -webkit-touch-callout: none;
+}
