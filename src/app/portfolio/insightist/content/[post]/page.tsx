@@ -11,7 +11,7 @@ import { fmtNum, inlineEmojiImages, visibleSessions } from "@/lib/portfolio-sess
 import { CONTENT_COLLECTION, contentDate } from "@/lib/insightist-content";
 import { CONTENT_GROUP, CONTENT_PATH, thaiDate } from "@/lib/content-format";
 
-export const revalidate = 3600;
+export const revalidate = 300; // a picture or text added later shows within minutes
 
 /** Hundreds of posts: each page is built on its first visit, then cached. */
 export async function generateStaticParams() {
