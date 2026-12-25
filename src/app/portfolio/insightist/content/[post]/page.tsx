@@ -26,9 +26,13 @@ async function load(params: Params["params"]) {
   const found = await fetchCollectionEvent(CONTENT_COLLECTION, safeDecode(post));
   if (!found) return null;
   const { e, group } = found;
-  const body = visibleSessions(e).map((s) => s.body ?? "").join("<hr>");
+  const full = visibleSessions(e).map((s) => s.body ?? "").join("<hr>");
+  // A first paragraph "เขียนโดย …" names the writer: shown under the headline.
+  const byline = full.match(/^\s*<p>เขียนโดย\s+([^<]+)<\/p>/);
+  const writer = byline?.[1].trim();
+  const body = byline ? full.slice(byline[0].length) : full;
   const text = body.replace(/<figure[\s\S]*?<\/figure>/g, " ").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
-  return { e, group, body, summary: text.slice(0, 155).trim(), date: contentDate(e.slug ?? "") };
+  return { e, group, body, writer, summary: text.slice(0, 155).trim(), date: contentDate(e.slug ?? "") };
 }
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
@@ -53,7 +57,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 export default async function InsightistContentPost({ params }: Params) {
   const p = await load(params);
   if (!p) notFound();
-  const { e, group, body, summary, date } = p;
+  const { e, group, body, writer, summary, date } = p;
   const path = `${CONTENT_PATH}/${e.slug}`;
   const stats = [
     ["❤️", "รีแอกชัน", e.metrics?.reactions],
@@ -77,6 +81,7 @@ export default async function InsightistContentPost({ params }: Params) {
             headline: e.title,
             articleSection: group,
             datePublished: date,
+            ...(writer && { author: { "@type": "Person", name: writer.replace(/^คุณ/, "") }, creator: undefined }),
           },
           breadcrumbJsonLd([
             { name: "Home", path: "/" },
@@ -104,6 +109,7 @@ export default async function InsightistContentPost({ params }: Params) {
               {stats.map(([icon, label, n]) => (n ? <span key={label} title={label}>{icon} {fmtNum(n)}</span> : null))}
             </p>
             <h1 className="mt-4 font-display text-3xl font-bold leading-tight md:text-4xl">{e.title}</h1>
+            {writer && <p className="mt-4 text-sm text-muted">เขียนโดย <span className="font-medium text-ink">{writer}</span></p>}
             {e.image && (
               // eslint-disable-next-line @next/next/no-img-element
               <img
