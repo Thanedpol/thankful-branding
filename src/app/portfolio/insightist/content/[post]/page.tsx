@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import JsonLd from "@/components/JsonLd";
+import { LocalizedBody } from "@/components/BlogLocalized";
 import { breadcrumbJsonLd, creativeWorkJsonLd } from "@/lib/seo";
 import { safeDecode } from "@/lib/slugify";
 import { fetchCollectionEvent } from "@/lib/portfolio-collections";
@@ -26,7 +27,7 @@ async function load(params: Params["params"]) {
   if (!found) return null;
   const { e, group } = found;
   const body = visibleSessions(e).map((s) => s.body ?? "").join("<hr>");
-  const text = body.replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+  const text = body.replace(/<figure[\s\S]*?<\/figure>/g, " ").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
   return { e, group, body, summary: text.slice(0, 155).trim(), date: contentDate(e.slug ?? "") };
 }
 
@@ -111,10 +112,15 @@ export default async function InsightistContentPost({ params }: Params) {
                 className="mx-auto mt-8 block max-h-[85vh] w-auto max-w-full rounded-2xl"
               />
             )}
-            <div
-              className="prose-cyber mt-8"
-              dangerouslySetInnerHTML={{ __html: inlineEmojiImages(body) }}
-            />
+            {body.includes("blog-embed") ? (
+              // Same player as the articles: other sites' embeds wait for a click.
+              <LocalizedBody body={inlineEmojiImages(body)} className="prose-cyber mt-8" />
+            ) : (
+              <div
+                className="prose-cyber mt-8"
+                dangerouslySetInnerHTML={{ __html: inlineEmojiImages(body) }}
+              />
+            )}
             {e.url && (
               <a href={e.url} target="_blank" rel="noopener noreferrer" className="btn-neon mt-10">
                 ดูโพสต์ Facebook →
