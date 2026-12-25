@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<!-- Source of public/portfolio/certificates-cover.webp. Open at 1600×1000 and take a screenshot. -->
+<html lang="en">
+<meta charset="utf-8">
+<title>Certificates cover</title>
+<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { width: 1600px; height: 1000px; overflow: hidden; background: #050508; font-family: Kanit, sans-serif; }
+  svg { display: block; }
+</style>
+<svg id="art" width="1600" height="1000" viewBox="0 0 1600 1000" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <radialGradient id="g1" cx=".2" cy=".15" r=".75"><stop stop-color="#0a4a66"/><stop offset="1" stop-color="#050508" stop-opacity="0"/></radialGradient>
+    <radialGradient id="g2" cx=".88" cy=".8" r=".7"><stop stop-color="#3b1a86"/><stop offset="1" stop-color="#050508" stop-opacity="0"/></radialGradient>
+    <linearGradient id="ink" x1="0" x2="1"><stop stop-color="#0091a8"/><stop offset="1" stop-color="#6a28e0"/></linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffe6a3"/><stop offset=".5" stop-color="#f5b941"/><stop offset="1" stop-color="#b97a12"/></linearGradient>
+    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffffff"/><stop offset="1" stop-color="#e9edf5"/></linearGradient>
+    <filter id="sh" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="26" stdDeviation="30" flood-color="#000" flood-opacity=".6"/></filter>
+  </defs>
+  <rect width="1600" height="1000" fill="#050508"/>
+  <rect width="1600" height="1000" fill="url(#g1)"/>
+  <rect width="1600" height="1000" fill="url(#g2)"/>
+  <g id="stars"></g>
+  <g id="sheets"></g>
+</svg>
+<script>
+const NS = "http://www.w3.org/2000/svg", $ = (id) => document.getElementById(id);
+const W = 1010, H = 680;
+
+// Banknote-style border: two waves that cross each other all the way round.
+function wave(x0, y0, x1, y1, amp, waves, phase) {
+  const n = waves * 24, len = Math.hypot(x1 - x0, y1 - y0), ux = (x1 - x0) / len, uy = (y1 - y0) / len;
+  let d = "";
+  for (let i = 0; i <= n; i++) {
+    const t = i / n, s = amp * Math.sin(t * waves * 2 * Math.PI + phase);
+    d += (i ? "L" : "M") + (x0 + ux * len * t - uy * s).toFixed(1) + " " + (y0 + uy * len * t + ux * s).toFixed(1);
+  }
+  return d;
+}
+function border() {
+  const m = 46, a = [m, m], b = [W - m, m], c = [W - m, H - m], d = [m, H - m];
+  let out = "";
+  for (const [p, q, n] of [[a, b, 26], [b, c, 17], [c, d, 26], [d, a, 17]])
+    for (let k = 0; k < 4; k++) out += `<path d="${wave(...p, ...q, 15, n, (k * Math.PI) / 2)}"/>`;
+  return `<g fill="none" stroke="url(#ink)" stroke-width="2.4">${out}<rect x="24" y="24" width="${W - 48}" height="${H - 48}" stroke-width="4"/><rect x="70" y="70" width="${W - 140}" height="${H - 140}" stroke-width="2.4"/></g>`;
+}
+function rosette(cx, cy, R, r, petals, turns, color, width, opacity) {
+  let d = "";
+  for (let i = 0; i <= 1400; i++) {
+    const t = (i / 1400) * 2 * Math.PI * turns, q = R + r * Math.cos((petals / turns) * t);
+    d += (i ? "L" : "M") + (cx + q * Math.cos(t)).toFixed(1) + " " + (cy + q * Math.sin(t)).toFixed(1);
+  }
+  return `<path d="${d}" fill="none" stroke="${color}" stroke-width="${width}" opacity="${opacity}"/>`;
+}
+function seal(cx, cy) {
+  let d = "";
+  for (let i = 0; i <= 360; i++) {
+    const t = (i / 360) * 2 * Math.PI, q = 122 + 8 * Math.cos(20 * t);
+    d += (i ? "L" : "M") + (cx + q * Math.cos(t)).toFixed(1) + " " + (cy + q * Math.sin(t)).toFixed(1);
+  }
+  return `<g><path d="M${cx - 74} ${cy + 60} l-34 190 58 -34 40 54 26 -190z" fill="#6a28e0"/><path d="M${cx + 74} ${cy + 60} l34 190 -58 -34 -40 54 -26 -190z" fill="#4c17b0"/>
+    <path d="${d}z" fill="url(#gold)" stroke="#8f5c08" stroke-width="3"/><circle cx="${cx}" cy="${cy}" r="92" fill="none" stroke="#8f5c08" stroke-width="4"/>
+    <path d="M${cx - 44} ${cy + 2} l30 32 58 -66" fill="none" stroke="#fff" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+}
+function sheet(x, y, rot, front) {
+  const mid = front
+    ? `<text x="${W / 2}" y="252" text-anchor="middle" font-size="118" font-weight="700" fill="#0d121c">Certificates</text>
+       <rect x="${W / 2 - 60}" y="292" width="120" height="8" rx="4" fill="url(#ink)"/>
+       <text x="${W / 2}" y="392" text-anchor="middle" font-size="62" font-weight="500" fill="#3a4458">Thank Thanedpol</text>`
+    : "";
+  return `<g transform="translate(${x} ${y}) rotate(${rot} ${W / 2} ${H / 2})"><rect width="${W}" height="${H}" rx="14" fill="url(#paper)" filter="url(#sh)"/>${rosette(W / 2, H / 2 + 10, 170, 80, 38, 5, "url(#ink)", 1.6, front ? 0.16 : 0.3)}${border()}${mid}</g>`;
+}
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+$("stars").innerHTML = Array.from({ length: 70 }, () => `<circle cx="${rnd() * 1600}" cy="${rnd() * 1000}" r="${1 + rnd() * 2.4}" fill="#cfe9ff" opacity="${0.25 + rnd() * 0.6}"/>`).join("");
+$("sheets").innerHTML = sheet(225, 150, -11, false) + sheet(365, 150, 9, false) + sheet(295, 135, -2, true) + seal(1165, 668);
+</script>
+</html>
