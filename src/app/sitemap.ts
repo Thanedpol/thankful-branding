@@ -4,6 +4,8 @@ import { WEBSITES_CHECKED } from "@/lib/websites";
 import { createPublicClient } from "@/lib/supabase/public";
 import { isSupabaseConfigured, demoBlogPreviews } from "@/lib/demo-data";
 import { COLLECTION_SLUGS, getCollectionEventSlugs } from "@/lib/portfolio-collections";
+import { fetchContentCards } from "@/lib/insightist-content";
+import { CONTENT_PATH } from "@/lib/content-format";
 import { listPublishedProducts } from "@/lib/shop-queries";
 import type { BlogPreview } from "@/lib/types";
 
@@ -77,6 +79,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }));
 
   const eventRoutes = await getPortfolioEventRoutes();
+  const contentRoutes: MetadataRoute.Sitemap = (await fetchContentCards()).map((p) => ({
+    url: `${SITE_URL}${CONTENT_PATH}/${encodeURIComponent(p.slug)}`,
+    lastModified: p.date ? new Date(p.date) : undefined,
+    changeFrequency: "yearly",
+    priority: 0.4,
+  }));
 
-  return [...staticRoutes, ...postRoutes, ...productRoutes, ...eventRoutes];
+  return [...staticRoutes, ...postRoutes, ...productRoutes, ...eventRoutes, ...contentRoutes];
 }

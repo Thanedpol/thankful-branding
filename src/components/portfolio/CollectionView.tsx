@@ -4,7 +4,9 @@ import Footer from "@/components/Footer";
 import Reveal from "@/components/Reveal";
 import type { PortfolioCollection } from "@/lib/types";
 import { inlineEmojiImages } from "@/lib/portfolio-sessions";
-import { CONTENT_GROUP, CONTENT_PATH } from "@/lib/insightist-content";
+import type { ContentCardData } from "@/lib/insightist-content";
+import { CONTENT_GROUP, CONTENT_PATH } from "@/lib/content-format";
+import ContentCard from "./ContentCard";
 import EventCard from "./EventCard";
 
 /** Newest posts of the content category shown here; the rest are one click away. */
@@ -13,7 +15,14 @@ const CONTENT_PREVIEW = 6;
 /** Full portfolio collection page — renders a stories layout (Snobby-style) or
  *  a grouped-events layout (Insightist-style) from the same data shape. Shared
  *  by the fixed pages and the dynamic /portfolio/[collection] route. */
-export default function CollectionView({ c }: { c: PortfolioCollection }) {
+export default function CollectionView({
+  c,
+  content = [],
+}: {
+  c: PortfolioCollection;
+  /** Insightist content posts, previewed under their own heading. */
+  content?: ContentCardData[];
+}) {
   const stories = c.data.stories;
   const groups = c.data.groups;
   const total = groups
@@ -105,7 +114,7 @@ export default function CollectionView({ c }: { c: PortfolioCollection }) {
                       {group.popular && <span className="text-purple">★ </span>}
                       {group.name}
                       <span className="ml-2 font-mono text-xs text-muted">
-                        ({group.events.length})
+                        ({group.events.length + (isContent ? content.length : 0)})
                       </span>
                     </h2>
                     {isContent && (
@@ -115,11 +124,11 @@ export default function CollectionView({ c }: { c: PortfolioCollection }) {
                     )}
                   </div>
                   <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                    {(isContent ? group.events.slice(0, CONTENT_PREVIEW) : group.events).map(
-                      (e, ei) => (
-                        <EventCard key={(e.slug || e.url) + ei} e={e} collection={c.slug} />
-                      )
-                    )}
+                    {group.events.map((e, ei) => (
+                      <EventCard key={(e.slug || e.url) + ei} e={e} collection={c.slug} />
+                    ))}
+                    {isContent &&
+                      content.slice(0, CONTENT_PREVIEW).map((p) => <ContentCard key={p.slug} p={p} />)}
                   </div>
                 </Reveal>
                 );

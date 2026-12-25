@@ -150,7 +150,7 @@ type EventLightRow = {
   hidden?: boolean;
 };
 
-type EventPage = { c: Omit<PortfolioCollection, "data">; e: EventItem };
+type EventPage = { c: Omit<PortfolioCollection, "data">; e: EventItem; group: string };
 
 const EVENT_LIGHT_COLS =
   "slug,group_name,event_order,title,url,image,metrics,has_content";
@@ -375,7 +375,7 @@ export async function fetchCollectionEvent(
     sessions: (row.sessions as EventItem["sessions"]) ?? [],
     hasContent: true,
   };
-  return { c: headerCollection(collectionSlug, head ?? {}), e };
+  return { c: headerCollection(collectionSlug, head ?? {}), e, group: row.group_name };
 }
 
 function eventFromDefault(collectionSlug: string, eventSlug: string): EventPage | null {
@@ -383,7 +383,7 @@ function eventFromDefault(collectionSlug: string, eventSlug: string): EventPage 
   if (!c) return null;
   for (const g of c.data.groups ?? [])
     for (const e of g.events)
-      if (e.slug === eventSlug && eventHasContent(e)) return { c, e };
+      if (e.slug === eventSlug && eventHasContent(e)) return { c, e, group: g.name };
   return null;
 }
 
@@ -395,7 +395,7 @@ async function fetchEventFromFull(
   if (!c) return null;
   for (const g of c.data.groups ?? [])
     for (const e of g.events)
-      if (e.slug === eventSlug && eventHasContent(e)) return { c, e };
+      if (e.slug === eventSlug && eventHasContent(e)) return { c, e, group: g.name };
   return null;
 }
 

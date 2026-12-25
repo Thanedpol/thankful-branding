@@ -4,14 +4,15 @@ import { notFound } from "next/navigation";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import JsonLd from "@/components/JsonLd";
-import EventCard from "@/components/portfolio/EventCard";
+import ContentBrowser from "@/components/portfolio/ContentBrowser";
 import { breadcrumbJsonLd, collectionPageJsonLd } from "@/lib/seo";
-import { CONTENT_GROUP, CONTENT_PATH } from "@/lib/insightist-content";
-import { fetchCollectionStrict } from "@/lib/portfolio-collections";
+import { fetchContentCards } from "@/lib/insightist-content";
+import { CONTENT_GROUP, CONTENT_PATH } from "@/lib/content-format";
 
 export const revalidate = 300; // same freshness as /portfolio/insightist
 
-const DESCRIPTION = "รวมคอนเทนต์ทั้งหมดที่ Thank Thanedpol ทำกับ Insightist";
+const DESCRIPTION =
+  "รวมคอนเทนต์ที่ Thank Thanedpol ทำกับ Insightist ทั้งข่าว AI สรุปรายงาน และวิธีใช้ AI ค้นจากพาดหัวหรือเลือกตามหมวดข่าวได้";
 
 export const metadata: Metadata = {
   title: `${CONTENT_GROUP} ทั้งหมด | Thank Thanedpol`,
@@ -26,11 +27,10 @@ export const metadata: Metadata = {
   },
 };
 
-/** Every post in the "Content Insightist" category. */
+/** Every Insightist content post, searchable and grouped by news category. */
 export default async function InsightistContentPage() {
-  const c = await fetchCollectionStrict("insightist");
-  const events = c?.data.groups?.find((g) => g.name === CONTENT_GROUP)?.events ?? [];
-  if (!events.length) notFound();
+  const posts = await fetchContentCards();
+  if (!posts.length) notFound();
 
   return (
     <>
@@ -61,14 +61,7 @@ export default async function InsightistContentPage() {
             <span className="text-gradient">{CONTENT_GROUP}</span>
           </h1>
           <p className="mt-4 max-w-2xl text-muted">{DESCRIPTION}</p>
-          <span className="tag mt-5 inline-block !border-cyan/40 !text-cyan">
-            {events.length} โพสต์
-          </span>
-          <div className="mt-10 grid gap-4 pb-24 sm:grid-cols-2 lg:grid-cols-3">
-            {events.map((e, i) => (
-              <EventCard key={(e.slug || e.url) + i} e={e} collection="insightist" />
-            ))}
-          </div>
+          <ContentBrowser posts={posts} />
         </div>
       </main>
       <Footer />

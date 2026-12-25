@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import CollectionView from "@/components/portfolio/CollectionView";
 import JsonLd from "@/components/JsonLd";
 import { collectionPageJsonLd, breadcrumbJsonLd } from "@/lib/seo";
+import { fetchContentCards } from "@/lib/insightist-content";
 import { fetchCollectionStrict, collectionDefault } from "@/lib/portfolio-collections";
 
 // ISR: the collection JSONB is large, so serve from cache instead of
@@ -23,6 +24,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function InsightistPage() {
+  const content = await fetchContentCards();
   const c =
     (await fetchCollectionStrict("insightist")) ?? collectionDefault("insightist")!;
   return (
@@ -36,7 +38,7 @@ export default async function InsightistPage() {
           ]),
         ]}
       />
-      <CollectionView c={c} />
+      <CollectionView c={c} content={content} />
     </>
   );
 }
