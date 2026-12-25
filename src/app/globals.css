@@ -297,6 +297,8 @@ body {
 }
 /* Links: accent + always underlined so they read as clickable */
 .prose-cyber :where(a) {
+  /* A pasted URL is one long word: let it wrap instead of widening the phone page. */
+  overflow-wrap: break-word;
   color: rgb(var(--accent));
   text-decoration: underline;
   text-underline-offset: 2px;
