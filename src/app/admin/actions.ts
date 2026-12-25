@@ -491,6 +491,7 @@ export async function savePortfolioCollection(
   // whose content just changed) doesn't keep serving a cached 404 from a click
   // made before the data was live.
   revalidatePath("/portfolio/insightist/[event]", "page");
+  revalidatePath("/portfolio/insightist/content");
   revalidatePath("/portfolio/[collection]/[event]", "page");
   revalidatePath("/admin/collections");
   revalidatePath("/admin/portfolio");

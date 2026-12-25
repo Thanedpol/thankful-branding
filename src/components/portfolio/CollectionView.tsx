@@ -1,10 +1,14 @@
 import Link from "next/link";
-import Image from "@/components/SmartImage";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import Reveal from "@/components/Reveal";
 import type { PortfolioCollection } from "@/lib/types";
-import { eventHasContent, inlineEmojiImages, fmtNum } from "@/lib/portfolio-sessions";
+import { inlineEmojiImages } from "@/lib/portfolio-sessions";
+import { CONTENT_GROUP, CONTENT_PATH } from "@/lib/insightist-content";
+import EventCard from "./EventCard";
+
+/** Newest posts of the content category shown here; the rest are one click away. */
+const CONTENT_PREVIEW = 6;
 
 /** Full portfolio collection page — renders a stories layout (Snobby-style) or
  *  a grouped-events layout (Insightist-style) from the same data shape. Shared
@@ -92,86 +96,34 @@ export default function CollectionView({ c }: { c: PortfolioCollection }) {
           {/* Grouped-events layout */}
           {groups && (
             <div className="mt-12 space-y-12 pb-24">
-              {groups.map((group, gi) => (
+              {groups.map((group, gi) => {
+                const isContent = c.slug === "insightist" && group.name === CONTENT_GROUP;
+                return (
                 <Reveal key={group.name + gi} delay={gi * 60}>
-                  <h2 className="mb-5 font-display text-xl font-bold text-cyan">
-                    {group.popular && <span className="text-purple">★ </span>}
-                    {group.name}
-                    <span className="ml-2 font-mono text-xs text-muted">
-                      ({group.events.length})
-                    </span>
-                  </h2>
+                  <div className="mb-5 flex items-center justify-between gap-4">
+                    <h2 className="font-display text-xl font-bold text-cyan">
+                      {group.popular && <span className="text-purple">★ </span>}
+                      {group.name}
+                      <span className="ml-2 font-mono text-xs text-muted">
+                        ({group.events.length})
+                      </span>
+                    </h2>
+                    {isContent && (
+                      <Link href={CONTENT_PATH} className="btn-ghost shrink-0 !px-4 !py-2">
+                        ทั้งหมด →
+                      </Link>
+                    )}
+                  </div>
                   <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                    {group.events.map((e, ei) => {
-                      const cover = e.image && (
-                        <div className="relative aspect-video w-full shrink-0 overflow-hidden">
-                          <Image
-                            src={e.image}
-                            alt={e.title}
-                            fill
-                            className="object-cover transition-transform duration-500 group-hover:scale-105"
-                            sizes="(max-width: 768px) 100vw, 33vw"
-                          />
-                        </div>
-                      );
-                      const inner = (label: string) => (
-                        <>
-                          {cover}
-                          <div className="flex flex-1 flex-col justify-between gap-4 p-5">
-                            <div className="space-y-2.5">
-                              <p className="font-body font-medium leading-snug transition-colors group-hover:text-cyan">
-                                {e.title}
-                              </p>
-                              {e.metrics && (
-                                <div className="flex flex-wrap gap-x-3 gap-y-1 font-mono text-xs text-muted">
-                                  {fmtNum(e.metrics.reactions) && (
-                                    <span title="รีแอกชัน">❤️ {fmtNum(e.metrics.reactions)}</span>
-                                  )}
-                                  {fmtNum(e.metrics.comments) && (
-                                    <span title="คอมเมนต์">💬 {fmtNum(e.metrics.comments)}</span>
-                                  )}
-                                  {fmtNum(e.metrics.shares) && (
-                                    <span title="แชร์">🔄 {fmtNum(e.metrics.shares)}</span>
-                                  )}
-                                </div>
-                              )}
-                            </div>
-                            <span className="font-mono text-xs uppercase tracking-wider text-cyan group-hover:text-ink">
-                              {label}
-                            </span>
-                          </div>
-                        </>
-                      );
-
-                      // Prefer the cached flag from the per-event row; fall back
-                      // to computing it for inline/legacy data.
-                      const hasPage = e.hasContent ?? eventHasContent(e);
-                      if (hasPage && e.slug) {
-                        return (
-                          <Link
-                            key={e.slug + ei}
-                            href={`/portfolio/${c.slug}/${e.slug}`}
-                            className="glass glass-hover group flex h-full flex-col overflow-hidden"
-                          >
-                            {inner("อ่านเนื้อหา →")}
-                          </Link>
-                        );
-                      }
-                      return (
-                        <a
-                          key={e.url + ei}
-                          href={e.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="glass glass-hover group flex h-full flex-col overflow-hidden"
-                        >
-                          {inner("ดูโพสต์ Facebook →")}
-                        </a>
-                      );
-                    })}
+                    {(isContent ? group.events.slice(0, CONTENT_PREVIEW) : group.events).map(
+                      (e, ei) => (
+                        <EventCard key={(e.slug || e.url) + ei} e={e} collection={c.slug} />
+                      )
+                    )}
                   </div>
                 </Reveal>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
