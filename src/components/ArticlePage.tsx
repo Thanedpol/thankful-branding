@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Image from "@/components/SmartImage";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import EmbedFrames from "@/components/EmbedFrames";
@@ -13,7 +13,7 @@ import LatestNews from "@/components/LatestNews";
 import DonateBox from "@/components/DonateBox";
 import { LocalizedTitle, LocalizedExcerpt, LocalizedBody } from "@/components/BlogLocalized";
 import { articleFaqJsonLd, blogPostingJsonLd } from "@/lib/seo";
-import { SECTION_PATH, sectionOf } from "@/lib/blog-sections";
+import { postPath, SECTION_PATH, sectionOf, type BlogSection } from "@/lib/blog-sections";
 import { createClient } from "@/lib/supabase/server";
 import { createPublicClient } from "@/lib/supabase/public";
 import { getAllBlogPreviews, getSiteAuthorName } from "@/lib/blog-cache";
@@ -25,9 +25,12 @@ import {
 } from "@/lib/demo-data";
 import type { BlogPost, BlogPreview } from "@/lib/types";
 
-// Per-request on purpose: a members-only body depends on who is logged in.
-// Everything that is the same for every visitor comes from lib/blog-cache.
-export const revalidate = 0;
+/**
+ * One article. Shared by /ai/[slug] and /data-and-marketing/[slug]; each of them
+ * sets `revalidate = 0`, because a members-only body depends on who is logged in.
+ * Everything that is the same for every visitor comes from lib/blog-cache.
+ */
+type ArticleParams = { params: Promise<{ slug: string }> };
 
 /** The blog is single-author — the byline is the site owner's name. */
 async function getAuthorName(): Promise<string> {
@@ -146,23 +149,19 @@ async function getPreviewBySlug(slug: string): Promise<BlogPreview | null> {
   return (data as BlogPreview | null) ?? null;
 }
 
-export async function generateMetadata({
-  params,
-}: {
-  params: Promise<{ slug: string }>;
-}): Promise<Metadata> {
+export async function articleMetadata({ params }: ArticleParams): Promise<Metadata> {
   const { slug } = await params;
   const p = await getPreviewBySlug(slug);
   if (!p) return { title: "Post not found — Thank Thanedpol" };
   return {
     title: `${p.title} — Thank Thanedpol`,
     description: p.excerpt ?? undefined,
-    alternates: { canonical: `/blog/${slug}` },
+    alternates: { canonical: postPath(p) },
     openGraph: {
       title: p.title,
       description: p.excerpt ?? undefined,
       type: "article",
-      url: `/blog/${slug}`,
+      url: postPath(p),
       siteName: "Thankful",
       locale: "th_TH",
       publishedTime: p.published_at ?? undefined,
@@ -179,18 +178,19 @@ export async function generateMetadata({
   };
 }
 
-export default async function BlogDetail({
-  params,
-}: {
-  params: Promise<{ slug: string }>;
-}) {
+export default async function ArticlePage({ params, section }: ArticleParams & { section: BlogSection }) {
   const { slug } = await params;
+  // Opened under the other section (its tag changed): send readers to its address.
+  const inSection = (p: { slug: string; tags: string[] }) => {
+    if (sectionOf(p) !== section) permanentRedirect(postPath(p));
+  };
 
   // Demo fallback (no Supabase configured): public posts render fully,
   // the member-only post shows the locked gate.
   if (!isSupabaseConfigured()) {
     const demoPost = demoBlogPosts[slug];
     if (demoPost) {
+      inSection(demoPost);
       const all = await getPreviews();
       const related = getRelatedPosts(slug, all);
       const latest = getLatestPosts(slug, all);
@@ -205,7 +205,7 @@ export default async function BlogDetail({
       );
     }
     const demoPrev = demoBlogPreviews.find((p) => p.slug === slug);
-    if (demoPrev) return <LockedPost preview={demoPrev} slug={slug} />;
+    if (demoPrev) return <LockedPost preview={demoPrev} />;
     notFound();
   }
 
@@ -234,8 +234,10 @@ export default async function BlogDetail({
       .maybeSingle();
 
     if (!preview) notFound();
-    return <LockedPost preview={preview as BlogPreview} slug={slug} />;
+    inSection(preview as BlogPreview);
+    return <LockedPost preview={preview as BlogPreview} />;
   }
+  inSection(post);
 
   // Members-only continuation (RLS returns it only for logged-in members;
   // anonymous visitors get null and see the gate). Tolerant pre-migration.
@@ -384,7 +386,7 @@ function PublishedPost({
                 <LocalizedBody className="prose-cyber" body={memberBody} />
               </section>
             ) : (
-              <MemberGate slug={post.slug} />
+              <MemberGate path={postPath(post)} />
             ))}
           </article>
 
@@ -404,7 +406,7 @@ function PublishedPost({
 }
 
 /** Compact gate shown to non-members when a post has a members-only section. */
-function MemberGate({ slug }: { slug: string }) {
+function MemberGate({ path }: { path: string }) {
   return (
     <div className="glass relative mt-12 overflow-hidden p-8 text-center">
       <div className="absolute inset-0 bg-radial-fade" />
@@ -419,10 +421,10 @@ function MemberGate({ slug }: { slug: string }) {
           <T k="blog.member.gate.body" />
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
-          <Link href={`/login?redirect=/blog/${slug}`} className="btn-neon">
+          <Link href={`/login?redirect=${path}`} className="btn-neon">
             <T k="blog.locked.login" />
           </Link>
-          <Link href={`/register?redirect=/blog/${slug}`} className="btn-ghost">
+          <Link href={`/register?redirect=${path}`} className="btn-ghost">
             <T k="blog.locked.register" />
           </Link>
         </div>
@@ -431,7 +433,8 @@ function MemberGate({ slug }: { slug: string }) {
   );
 }
 
-function LockedPost({ preview, slug }: { preview: BlogPreview; slug: string }) {
+function LockedPost({ preview }: { preview: BlogPreview }) {
+  const path = postPath(preview);
   return (
     <>
       <JsonLd data={blogPostingJsonLd(preview)} />
@@ -440,7 +443,7 @@ function LockedPost({ preview, slug }: { preview: BlogPreview; slug: string }) {
         <div className="mx-auto max-w-3xl px-6 pb-24">
         <article className="reading-surface">
           <Link
-            href="/blog"
+            href={SECTION_PATH[sectionOf(preview)]}
             className="font-mono text-xs uppercase tracking-wider text-cyan hover:text-ink"
           >
             <T k="blog.back" />
@@ -484,13 +487,13 @@ function LockedPost({ preview, slug }: { preview: BlogPreview; slug: string }) {
               </p>
               <div className="mt-6 flex flex-wrap justify-center gap-3">
                 <Link
-                  href={`/login?redirect=/blog/${slug}`}
+                  href={`/login?redirect=${path}`}
                   className="btn-neon"
                 >
                   <T k="blog.locked.login" />
                 </Link>
                 <Link
-                  href={`/register?redirect=/blog/${slug}`}
+                  href={`/register?redirect=${path}`}
                   className="btn-ghost"
                 >
                   <T k="blog.locked.register" />

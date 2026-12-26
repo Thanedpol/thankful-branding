@@ -36,7 +36,7 @@ export default function BlogPreview({
               )}
             </div>
             <Link
-              href="/blog"
+              href="/ai"
               className="hidden rounded-full border border-cyan/30 bg-white/85 px-4 py-2 font-mono text-xs uppercase tracking-wider text-cyan backdrop-blur-md hover:text-ink dark:bg-[#050a18]/80 sm:block"
             >
               {t("blog.all")}

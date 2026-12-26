@@ -2,7 +2,7 @@ import BlogIndex from "@/components/BlogIndex";
 
 // ISR: served from cache for instant navigation, regenerated at most once a
 // minute (so scheduled posts appear promptly). Admin edits call revalidatePath
-// ("/blog") for immediate freshness — see refreshPublic() in admin/actions.ts.
+// ("/ai") for immediate freshness — see refreshPublic() in admin/actions.ts.
 export const revalidate = 60;
 
 const TITLE = "ข่าว AI และรีวิว AI ภาษาไทย — บล็อก Thankful";
@@ -13,8 +13,8 @@ const DESCRIPTION =
 export const metadata = {
   title: TITLE,
   description: DESCRIPTION,
-  alternates: { canonical: "/blog" },
-  openGraph: { title: TITLE, description: DESCRIPTION, url: "/blog", type: "website" },
+  alternates: { canonical: "/ai" },
+  openGraph: { title: TITLE, description: DESCRIPTION, url: "/ai", type: "website" },
 };
 
 export default function BlogPage() {

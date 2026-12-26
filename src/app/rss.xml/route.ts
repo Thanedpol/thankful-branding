@@ -1,5 +1,5 @@
 import { SITE_URL, SITE_NAME, SITE_DESCRIPTION } from "@/lib/seo";
-import { getFeedPosts, xmlEscape, postUrl } from "@/lib/feed";
+import { getFeedPosts, xmlEscape, postId, postUrl } from "@/lib/feed";
 
 export const revalidate = 3600;
 
@@ -10,7 +10,7 @@ export async function GET() {
 
   const items = posts
     .map((p) => {
-      const url = postUrl(p.slug);
+      const url = postUrl(p);
       const pub = p.published_at ? new Date(p.published_at).toUTCString() : now;
       const cats = (p.tags ?? [])
         .map((t) => `      <category>${xmlEscape(t)}</category>`)
@@ -21,7 +21,7 @@ export async function GET() {
       return `    <item>
       <title>${xmlEscape(p.title)}</title>
       <link>${url}</link>
-      <guid isPermaLink="true">${url}</guid>
+      <guid isPermaLink="true">${postId(p.slug)}</guid>
       <pubDate>${pub}</pubDate>
       <description>${xmlEscape(p.excerpt)}</description>${enclosure}
 ${cats}
@@ -33,7 +33,7 @@ ${cats}
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
   <channel>
     <title>${xmlEscape(SITE_NAME)} — Blog</title>
-    <link>${SITE_URL}/blog</link>
+    <link>${SITE_URL}/ai</link>
     <atom:link href="${SITE_URL}/rss.xml" rel="self" type="application/rss+xml" />
     <description>${xmlEscape(SITE_DESCRIPTION)}</description>
     <language>th</language>

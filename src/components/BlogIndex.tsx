@@ -13,7 +13,7 @@ import { createPublicClient } from "@/lib/supabase/public";
 import { isSupabaseConfigured, demoBlogPreviews, demoProfile } from "@/lib/demo-data";
 import type { BlogPreview, SiteProfile } from "@/lib/types";
 
-/** The article list of one blog section: /blog (AI) or /data-marketing. */
+/** The article list of one blog section: /ai or /data-and-marketing. */
 export default async function BlogIndex({ section }: { section: BlogSection }) {
   let all: BlogPreview[];
   let profile: Pick<SiteProfile, "social_links"> | null;

@@ -131,7 +131,7 @@ export default function Hero({ profile }: { profile: SiteProfile | null }) {
 
           <div className="space-rise mt-9 flex flex-wrap items-center gap-4" style={{ animationDelay: "0.3s" }}>
             <Link
-              href="/blog"
+              href="/ai"
               className="group inline-flex items-center gap-3 rounded-full bg-gradient-to-r from-[#1f6bff] to-[#3c8dff] py-2.5 pl-2.5 pr-7 font-semibold text-white shadow-[0_0_28px_rgba(50,130,255,0.55)] transition-shadow hover:shadow-[0_0_40px_rgba(70,150,255,0.8)]"
             >
               <span className="flex h-9 w-9 items-center justify-center rounded-full border border-white/40 bg-white/10 transition-transform group-hover:translate-x-0.5">

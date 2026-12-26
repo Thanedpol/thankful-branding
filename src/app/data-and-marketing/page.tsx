@@ -1,6 +1,6 @@
 import BlogIndex from "@/components/BlogIndex";
 
-// Same freshness rules as /blog.
+// Same freshness rules as /ai.
 export const revalidate = 60;
 
 const TITLE = "Data & Marketing ข่าวข้อมูลและการตลาดภาษาไทย | Thankful";
@@ -9,8 +9,8 @@ const DESCRIPTION =
 export const metadata = {
   title: TITLE,
   description: DESCRIPTION,
-  alternates: { canonical: "/data-marketing" },
-  openGraph: { title: TITLE, description: DESCRIPTION, url: "/data-marketing", type: "website", images: ["/opengraph-image"] },
+  alternates: { canonical: "/data-and-marketing" },
+  openGraph: { title: TITLE, description: DESCRIPTION, url: "/data-and-marketing", type: "website", images: ["/opengraph-image"] },
 };
 
 export default function DataMarketingPage() {

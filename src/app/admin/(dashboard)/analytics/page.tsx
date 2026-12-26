@@ -244,7 +244,7 @@ export default async function AnalyticsPage({
                   </span>
                   <div className="min-w-0 flex-1">
                     <Link
-                      href={`/blog/${p.slug}`}
+                      href={`/ai/${p.slug}`}
                       target="_blank"
                       className="block truncate font-body hover:text-cyan"
                     >

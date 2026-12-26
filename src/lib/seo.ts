@@ -1,6 +1,7 @@
 import type { SiteProfile, BlogPost, BlogPreview } from "@/lib/types";
 import { YT_CHANNEL_URL, SERIES, type SeriesFeed } from "@/lib/youtube";
 import { SOCIAL_PROFILES, LINKEDIN_URL } from "@/lib/social";
+import { postPath } from "@/lib/blog-sections";
 
 /** Canonical site URL (no trailing slash). Set NEXT_PUBLIC_SITE_URL in prod. */
 export const SITE_URL = (
@@ -202,7 +203,7 @@ export function youtubeSeriesJsonLd(series: SeriesFeed[]) {
 }
 
 export function blogPostingJsonLd(post: BlogPost | BlogPreview) {
-  const url = `${SITE_URL}/blog/${post.slug}`;
+  const url = `${SITE_URL}${postPath(post)}`;
   return {
     "@context": "https://schema.org",
     "@type": "BlogPosting",
@@ -235,7 +236,7 @@ export function articleFaqJsonLd(post: BlogPost) {
     acceptedAnswer: { "@type": "Answer", text: text(m[2]) },
   }));
   if (!mainEntity.length) return null;
-  return { "@context": "https://schema.org", "@type": "FAQPage", "@id": `${SITE_URL}/blog/${post.slug}#faq`, inLanguage: "th", mainEntity };
+  return { "@context": "https://schema.org", "@type": "FAQPage", "@id": `${SITE_URL}${postPath(post)}#faq`, inLanguage: "th", mainEntity };
 }
 
 // ── FAQ — helps answer engines (AEO/GEO) understand the site's entity. The
@@ -319,11 +320,11 @@ export function breadcrumbJsonLd(crumbs: { name: string; path: string }[]) {
   };
 }
 
-/** The /blog index — a Blog listing its recent posts. */
+/** A section index (/ai by default) — a Blog listing its recent posts. */
 export function blogListJsonLd(
   posts: BlogPreview[],
   section = {
-    path: "/blog",
+    path: "/ai",
     name: "Blog",
     description: "Thai-language articles on AI, business, science and technology.",
   }
@@ -340,7 +341,7 @@ export function blogListJsonLd(
     blogPost: posts.slice(0, 20).map((p) => ({
       "@type": "BlogPosting",
       headline: p.title,
-      url: `${SITE_URL}/blog/${p.slug}`,
+      url: `${SITE_URL}${postPath(p)}`,
       datePublished: p.published_at ?? undefined,
       image: p.cover_image_url ?? undefined,
     })),

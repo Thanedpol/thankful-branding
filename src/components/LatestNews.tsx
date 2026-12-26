@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useApp, useT } from "@/components/providers/AppProvider";
 import type { BlogPreview } from "@/lib/types";
+import { postPath } from "@/lib/blog-sections";
 
 const MONTHS_TH = [
   "ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.",
@@ -72,7 +73,7 @@ export default function LatestNews({ posts }: { posts: BlogPreview[] }) {
             return (
               <li key={post.id}>
                 <Link
-                  href={`/blog/${post.slug}`}
+                  href={postPath(post)}
                   className="group flex gap-3 px-5 py-3.5 transition-colors hover:bg-cyan/[0.04]"
                 >
                   <span className="mt-px font-mono text-xs font-bold tabular-nums text-cyan/50 transition-colors group-hover:text-cyan">
@@ -108,7 +109,7 @@ export default function LatestNews({ posts }: { posts: BlogPreview[] }) {
 
         {/* Footer link */}
         <Link
-          href="/blog"
+          href="/ai"
           className="flex items-center justify-center border-t border-line/[0.08] px-5 py-3.5 font-mono text-xs uppercase tracking-wider text-cyan transition-colors hover:bg-cyan/[0.06]"
         >
           {t("blog.latest.all")}

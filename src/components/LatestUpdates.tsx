@@ -7,6 +7,7 @@ import TikTokLatest from "./TikTokLatest";
 import { useApp } from "@/components/providers/AppProvider";
 import { YT_CHANNEL_URL, type SeriesFeed } from "@/lib/youtube";
 import type { BlogPreview } from "@/lib/types";
+import { postPath } from "@/lib/blog-sections";
 
 /**
  * "Latest updates" strip under the hero: the newest episodes across every
@@ -57,7 +58,7 @@ function buildItems(series: SeriesFeed[], posts: BlogPreview[], articleLabel: st
       title: post.title,
       label: articleLabel,
       date: post.published_at ?? "",
-      href: `/blog/${post.slug}`,
+      href: postPath(post),
       image: post.cover_image_url,
       external: false,
     });

@@ -1,5 +1,5 @@
 import { SITE_URL, SITE_NAME, SITE_DESCRIPTION } from "@/lib/seo";
-import { getFeedPosts, postUrl } from "@/lib/feed";
+import { getFeedPosts, postId, postUrl } from "@/lib/feed";
 
 export const revalidate = 3600;
 
@@ -10,13 +10,13 @@ export async function GET() {
   const feed = {
     version: "https://jsonfeed.org/version/1.1",
     title: `${SITE_NAME} — Blog`,
-    home_page_url: `${SITE_URL}/blog`,
+    home_page_url: `${SITE_URL}/ai`,
     feed_url: `${SITE_URL}/feed.json`,
     description: SITE_DESCRIPTION,
     language: "th",
     items: posts.map((p) => ({
-      id: postUrl(p.slug),
-      url: postUrl(p.slug),
+      id: postId(p.slug),
+      url: postUrl(p),
       title: p.title,
       summary: p.excerpt ?? undefined,
       image: p.cover_image_url ?? undefined,

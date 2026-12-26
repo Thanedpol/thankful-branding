@@ -1,5 +1,5 @@
 import { SITE_URL, SITE_NAME, SITE_DESCRIPTION } from "@/lib/seo";
-import { getFeedPosts, xmlEscape, postUrl } from "@/lib/feed";
+import { getFeedPosts, xmlEscape, postId, postUrl } from "@/lib/feed";
 
 export const revalidate = 3600;
 
@@ -13,7 +13,7 @@ export async function GET() {
 
   const entries = posts
     .map((p) => {
-      const url = postUrl(p.slug);
+      const url = postUrl(p);
       const iso = p.published_at ? new Date(p.published_at).toISOString() : nowIso;
       const cats = (p.tags ?? [])
         .map((t) => `    <category term="${xmlEscape(t)}" />`)
@@ -21,7 +21,7 @@ export async function GET() {
       return `  <entry>
     <title>${xmlEscape(p.title)}</title>
     <link href="${url}" />
-    <id>${url}</id>
+    <id>${postId(p.slug)}</id>
     <updated>${iso}</updated>
     <published>${iso}</published>
     <summary>${xmlEscape(p.excerpt)}</summary>
@@ -34,7 +34,7 @@ ${cats}
 <feed xmlns="http://www.w3.org/2005/Atom" xml:lang="th">
   <title>${xmlEscape(SITE_NAME)} — Blog</title>
   <subtitle>${xmlEscape(SITE_DESCRIPTION)}</subtitle>
-  <link href="${SITE_URL}/blog" />
+  <link href="${SITE_URL}/ai" />
   <link href="${SITE_URL}/atom.xml" rel="self" type="application/atom+xml" />
   <id>${SITE_URL}/</id>
   <updated>${updated}</updated>

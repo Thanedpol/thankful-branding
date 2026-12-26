@@ -68,7 +68,7 @@ const FACTS: { label: string; value: React.ReactNode }[] = [
   {
     label: "บทความ",
     value: (
-      <Link href="/blog" className="text-cyan hover:underline">
+      <Link href="/ai" className="text-cyan hover:underline">
         บทความภาษาไทยบนบล็อกของเว็บนี้
       </Link>
     ),

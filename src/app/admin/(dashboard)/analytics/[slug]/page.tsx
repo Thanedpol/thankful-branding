@@ -93,7 +93,7 @@ export default async function PostAnalyticsPage({
           {title}
         </h1>
         <Link
-          href={`/blog/${slug}`}
+          href={`/ai/${slug}`}
           target="_blank"
           className="shrink-0 font-mono text-xs uppercase tracking-wider text-muted hover:text-cyan"
         >

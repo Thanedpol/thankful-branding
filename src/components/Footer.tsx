@@ -13,8 +13,8 @@ const profileUrl = (platform: string) => SOCIAL_PROFILES.find((p) => p.platform 
 const NAV = [
   { href: "/about", key: "nav.about" },
   { href: "/#portfolio", key: "nav.portfolio" },
-  { href: "/blog", key: "nav.blog" },
-  { href: "/data-marketing", key: "nav.dataMarketing" },
+  { href: "/ai", key: "nav.blog" },
+  { href: "/data-and-marketing", key: "nav.dataMarketing" },
   { href: "/ai-tools", key: "nav.aiTools" },
   { href: "/websites", key: "nav.websites" },
   { href: "/sponsor", key: "footer.sponsor" },

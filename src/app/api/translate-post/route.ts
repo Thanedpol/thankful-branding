@@ -10,6 +10,7 @@ import {
   translateFields,
   type TranslatableFields,
 } from "@/lib/translate";
+import { postPath, SECTION_PATH } from "@/lib/blog-sections";
 
 // Translation of a long post into two languages can take a while.
 export const maxDuration = 60;
@@ -44,7 +45,7 @@ export async function POST(request: Request) {
     const admin = createAdminClient();
     const { data: post, error: readErr } = await admin
       .from("blog_posts")
-      .select("id, slug, title, excerpt, body, translations, translated_hash")
+      .select("id, slug, tags, title, excerpt, body, translations, translated_hash")
       .eq("id", id)
       .maybeSingle();
 
@@ -86,9 +87,10 @@ export async function POST(request: Request) {
 
     // Refresh the public pages so the new translations are served.
     revalidatePath("/");
-    revalidatePath("/blog");
+    revalidatePath(SECTION_PATH.ai);
+    revalidatePath(SECTION_PATH.data);
     revalidateTag(BLOG_PREVIEWS_TAG); // previews carry the translated titles
-    revalidatePath(`/blog/${(post as { slug?: string }).slug ?? ""}`);
+    revalidatePath(postPath(post as { slug: string; tags: string[] | null }));
 
     return NextResponse.json({ ok: true, translated: true });
   } catch (e) {

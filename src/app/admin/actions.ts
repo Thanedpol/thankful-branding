@@ -5,7 +5,7 @@ import { BLOG_PREVIEWS_TAG, SITE_PROFILE_TAG } from "@/lib/blog-cache";
 import { after } from "next/server";
 import { pingIndexNow } from "@/lib/indexnow";
 import { isAdminAuthed } from "@/lib/admin-auth";
-import { tagsForSection } from "@/lib/blog-sections";
+import { postPath, SECTION_PATH, sectionOf, tagsForSection } from "@/lib/blog-sections";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { hasContent } from "@/lib/portfolio-sessions";
 import { parseHireUrl } from "@/lib/hire";
@@ -81,8 +81,8 @@ function tagsFromString(s: FormDataEntryValue | null): string[] {
 
 function refreshPublic() {
   revalidatePath("/");
-  revalidatePath("/blog");
-  revalidatePath("/data-marketing");
+  revalidatePath(SECTION_PATH.ai);
+  revalidatePath(SECTION_PATH.data);
   revalidatePath("/press-kit");
   // Cached reads behind every article page (side rail, related posts, byline).
   revalidateTag(BLOG_PREVIEWS_TAG);
@@ -220,7 +220,7 @@ export async function saveBlog(
   // Announce a live public post to search engines once the response is sent.
   // Scheduled posts (publish date still ahead) wait for their first crawl.
   if (status === "published" && row.is_public && publishedAt && Date.parse(publishedAt) <= Date.now()) {
-    after(() => pingIndexNow([`/blog/${slug}`, "/blog", "/llms.txt", "/llms-full.txt"]));
+    after(() => pingIndexNow([postPath(row), SECTION_PATH[sectionOf(row)], "/llms.txt", "/llms-full.txt"]));
   }
   return { id: postId };
 }

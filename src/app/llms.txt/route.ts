@@ -4,6 +4,7 @@ import { isSupabaseConfigured, demoBlogPreviews } from "@/lib/demo-data";
 import { listPublishedProducts } from "@/lib/shop-queries";
 import { LLMS_INTRO, pagesSection, seriesSection, TEXT_HEADERS } from "@/lib/llms";
 import type { BlogPreview } from "@/lib/types";
+import { postPath } from "@/lib/blog-sections";
 
 export const revalidate = 3600;
 
@@ -28,7 +29,7 @@ export async function GET() {
       // Many posts have no excerpt; leave the line clean rather than ending
       // it with an empty ": ".
       const excerpt = p.excerpt?.trim() ? `: ${p.excerpt.trim()}` : "";
-      return `- [${p.title}](${SITE_URL}/blog/${p.slug}) — ${date}${tags}${excerpt}`;
+      return `- [${p.title}](${SITE_URL}${postPath(p)}) — ${date}${tags}${excerpt}`;
     })
     .join("\n");
 

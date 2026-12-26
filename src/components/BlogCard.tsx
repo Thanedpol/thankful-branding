@@ -4,6 +4,7 @@ import Image from "@/components/SmartImage";
 import Link from "next/link";
 import { useApp, useT } from "@/components/providers/AppProvider";
 import type { BlogPreview } from "@/lib/types";
+import { postPath } from "@/lib/blog-sections";
 
 export default function BlogCard({ post }: { post: BlogPreview }) {
   const t = useT();
@@ -13,7 +14,7 @@ export default function BlogCard({ post }: { post: BlogPreview }) {
   const excerpt = tr?.excerpt?.trim() ? tr.excerpt : post.excerpt;
   return (
     <Link
-      href={`/blog/${post.slug}`}
+      href={postPath(post)}
       className="glass glass-hover group flex h-full flex-col overflow-hidden"
     >
       <div className="relative aspect-[16/9] w-full shrink-0 overflow-hidden">

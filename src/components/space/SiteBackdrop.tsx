@@ -16,7 +16,7 @@ import StarField from "./StarField";
  */
 
 // Paths whose main job is reading a long piece of text.
-const READING = [/^\/blog\/[^/]+/, /^\/portfolio\/[^/]+\/[^/]+/];
+const READING = [/^\/(?:ai|data-and-marketing)\/[^/]+/, /^\/portfolio\/[^/]+\/[^/]+/];
 
 // Clouds: [top %, width vmax, height vmax, opacity, drift seconds, delay seconds]
 const CLOUDS = [

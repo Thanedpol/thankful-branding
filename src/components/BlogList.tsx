@@ -103,7 +103,7 @@ const PAGE_SIZE = 10;
  *  `withSidebar` caps the grid at two columns so it fits beside a side rail. */
 export default function BlogList({
   posts,
-  basePath = "/blog",
+  basePath = "/ai",
   withSidebar = false,
 }: {
   posts: BlogPreview[];

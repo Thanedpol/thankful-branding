@@ -8,6 +8,7 @@ import { fetchContentCards } from "@/lib/insightist-content";
 import { CONTENT_PATH } from "@/lib/content-format";
 import { listPublishedProducts } from "@/lib/shop-queries";
 import type { BlogPreview } from "@/lib/types";
+import { postPath } from "@/lib/blog-sections";
 
 export const revalidate = 3600;
 
@@ -45,14 +46,14 @@ async function getPortfolioEventRoutes(): Promise<MetadataRoute.Sitemap> {
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticRoutes: MetadataRoute.Sitemap = [
     { url: `${SITE_URL}/`, changeFrequency: "weekly", priority: 1 },
-    { url: `${SITE_URL}/blog`, changeFrequency: "weekly", priority: 0.8 },
+    { url: `${SITE_URL}/ai`, changeFrequency: "weekly", priority: 0.8 },
     { url: `${SITE_URL}/shop`, changeFrequency: "weekly", priority: 0.8 },
     { url: `${SITE_URL}/about`, lastModified: new Date(ABOUT_UPDATED), changeFrequency: "monthly", priority: 0.9 },
     { url: `${SITE_URL}/press-kit`, changeFrequency: "monthly", priority: 0.6 },
     { url: `${SITE_URL}/sponsor`, changeFrequency: "monthly", priority: 0.7 },
     { url: `${SITE_URL}/work`, changeFrequency: "weekly", priority: 0.6 },
     { url: `${SITE_URL}/ai-tools`, changeFrequency: "weekly", priority: 0.8 },
-    { url: `${SITE_URL}/data-marketing`, changeFrequency: "weekly", priority: 0.8 },
+    { url: `${SITE_URL}/data-and-marketing`, changeFrequency: "weekly", priority: 0.8 },
     { url: `${SITE_URL}/websites`, lastModified: new Date(WEBSITES_CHECKED), changeFrequency: "monthly", priority: 0.7 },
     { url: `${SITE_URL}/naqid`, changeFrequency: "monthly", priority: 0.6 },
     { url: `${SITE_URL}/privacy`, lastModified: new Date(LEGAL_UPDATED), changeFrequency: "yearly", priority: 0.2 },
@@ -64,7 +65,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   const posts = await getPosts();
   const postRoutes: MetadataRoute.Sitemap = posts.map((p) => ({
-    url: `${SITE_URL}/blog/${p.slug}`,
+    url: `${SITE_URL}${postPath(p)}`,
     lastModified: p.published_at ? new Date(p.published_at) : undefined,
     changeFrequency: "monthly",
     priority: 0.7,

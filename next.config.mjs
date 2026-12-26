@@ -10,6 +10,17 @@ const nextConfig = {
   // Insightist content posts are stored as their own collection but live under Insightist.
   async redirects() {
     return [
+      // Articles moved from /blog into their section on 2026-12-26: first the
+      // Data & Marketing ones that had a /blog address, then all the rest.
+      ...[
+        "ai-graveyard-2026",
+        "thai-university-programs-students-2569",
+        "thammasat-graduate-outcomes-2569",
+        "thai-retail-ai-shopping-assistant-2569",
+      ].map((slug) => ({ source: `/blog/${slug}`, destination: `/data-and-marketing/${slug}`, permanent: true })),
+      { source: "/blog", destination: "/ai", permanent: true },
+      { source: "/blog/:slug", destination: "/ai/:slug", permanent: true },
+      { source: "/data-marketing", destination: "/data-and-marketing", permanent: true },
       { source: "/portfolio/insightist-content", destination: "/portfolio/insightist/content", permanent: true },
       { source: "/portfolio/insightist-content/:post", destination: "/portfolio/insightist/content/:post", permanent: true },
       {

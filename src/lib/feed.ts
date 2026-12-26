@@ -2,6 +2,7 @@ import { createPublicClient } from "@/lib/supabase/public";
 import { isSupabaseConfigured, demoBlogPreviews } from "@/lib/demo-data";
 import type { BlogPreview } from "@/lib/types";
 import { SITE_URL } from "@/lib/seo";
+import { postPath } from "@/lib/blog-sections";
 
 /**
  * Recent published posts for the syndication feeds (RSS / Atom / JSON).
@@ -28,6 +29,8 @@ export function xmlEscape(s: string | null | undefined): string {
   );
 }
 
-export function postUrl(slug: string): string {
-  return `${SITE_URL}/blog/${slug}`;
-}
+export const postUrl = (post: BlogPreview) => `${SITE_URL}${postPath(post)}`;
+
+/** Item id in the feeds. Stays at the first address (it redirects), so feed
+ *  readers don't show every article again as new. */
+export const postId = (slug: string) => `${SITE_URL}/blog/${slug}`;

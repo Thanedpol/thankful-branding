@@ -2,6 +2,7 @@ import { SITE_URL } from "@/lib/seo";
 import { createPublicClient } from "@/lib/supabase/public";
 import { isSupabaseConfigured } from "@/lib/demo-data";
 import { htmlToText, LLMS_INTRO, pagesSection, seriesSection, TEXT_HEADERS } from "@/lib/llms";
+import { postPath } from "@/lib/blog-sections";
 
 export const revalidate = 3600;
 
@@ -36,7 +37,7 @@ export async function GET() {
     .map((p) => {
       const date = p.published_at ? new Date(p.published_at).toISOString().slice(0, 10) : "";
       const meta = [
-        `URL: ${SITE_URL}/blog/${p.slug}`,
+        `URL: ${SITE_URL}${postPath(p)}`,
         date && `Published: ${date}`,
         p.tags?.length ? `Tags: ${p.tags.join(", ")}` : "",
         "Author: Thank Thanedpol (Thankful)",
