@@ -240,7 +240,9 @@ export function articleFaqJsonLd(post: BlogPost) {
 
 // ── FAQ — helps answer engines (AEO/GEO) understand the site's entity. The
 // same items are exported so a visible FAQ section can stay in sync if added.
-export const FAQ_ITEMS: { q: string; a: string }[] = [
+/** In `a`, a new line starting with "- " is a list item; `links` turns those
+ *  words into links on the page. */
+export const FAQ_ITEMS: { q: string; a: string; links?: Record<string, string> }[] = [
   {
     q: "Thank Thanedpol คือใคร?",
     a: "Thank Thanedpol คือคุณแต้ง ธเนศพล เดชาดวงสกุล (Thanedpol Dechaduangsakul) Influencer สาย AI ที่อัปเดตข่าว AI และรีวิว AI ทั้งไทยและต่างประเทศ เป็นภาษาไทยที่เข้าใจง่ายและนำไปใช้ได้จริง ทำช่อง YouTube ชื่อ Thankful (@Thankful2026) และเป็นทีมข่าวเทคโนโลยีและ AI ของ Insightist AI Transformation Thailand",
@@ -271,7 +273,18 @@ export const FAQ_ITEMS: { q: string; a: string }[] = [
   },
   {
     q: "ติดต่อหรือจ้างงาน Thank Thanedpol ได้อย่างไร?",
-    a: "ดูบริการ ราคา และตัวอย่างผลงานได้ที่หน้า \"รับงาน\" ของเว็บนี้ แล้วติดต่อทางอีเมล thank.2643@gmail.com ส่วนข้อมูลสำหรับสื่อ เช่น ประวัติ รูปถ่าย และโลโก้ อยู่ที่หน้า Press Kit ของเว็บนี้",
+    a: `ติดต่อได้ 2 ทาง แนะนำให้ทัก Messenger ก่อน
+- Messenger (แนะนำ): ทัก Inbox ของ CoreThank Striker
+- อีเมล: thank.2643@gmail.com
+ข้อมูลที่ดูก่อนติดต่อได้
+- บริการ ราคา และตัวอย่างผลงาน: หน้า "รับงาน" ของเว็บนี้
+- ข้อมูลสำหรับสื่อ เช่น ประวัติ รูปถ่าย และโลโก้: หน้า Press Kit ของเว็บนี้`,
+    links: {
+      "CoreThank Striker": "https://m.me/Thankhuge2016",
+      "thank.2643@gmail.com": "mailto:thank.2643@gmail.com",
+      'หน้า "รับงาน"': "/sponsor",
+      "หน้า Press Kit": "/press-kit",
+    },
   },
 ];
 

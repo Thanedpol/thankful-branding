@@ -1,6 +1,28 @@
 import T from "./T";
 import { FAQ_ITEMS } from "@/lib/seo";
 
+/** Turns the first match of each key into a link; one link per line is enough. */
+function withLinks(text: string, links?: Record<string, string>) {
+  const hit = Object.keys(links ?? {}).find((k) => text.includes(k));
+  if (!hit || !links) return text;
+  const [before, ...after] = text.split(hit);
+  const href = links[hit];
+  const external = href.startsWith("http");
+  return (
+    <>
+      {before}
+      <a
+        href={href}
+        className="text-cyan underline-offset-4 hover:underline"
+        {...(external && { target: "_blank", rel: "noopener noreferrer" })}
+      >
+        {hit}
+      </a>
+      {after.join(hit)}
+    </>
+  );
+}
+
 /**
  * The FAQ the home page's FAQPage structured data describes, shown on the
  * page. Structured data has to match visible text; and each answer is a short
@@ -29,7 +51,18 @@ export default function FaqSection() {
                   +
                 </span>
               </summary>
-              <p className="mt-3 max-w-3xl leading-relaxed text-muted">{f.a}</p>
+              <div className="mt-3 max-w-3xl space-y-1.5 leading-relaxed text-muted">
+                {f.a.split("\n").map((line) =>
+                  line.startsWith("- ") ? (
+                    <p key={line} className="flex gap-2.5 pl-1">
+                      <span className="text-cyan">-</span>
+                      <span className="min-w-0 break-words">{withLinks(line.slice(2), f.links)}</span>
+                    </p>
+                  ) : (
+                    <p key={line} className="[&:not(:first-child)]:pt-2">{withLinks(line, f.links)}</p>
+                  )
+                )}
+              </div>
             </details>
           ))}
         </div>
