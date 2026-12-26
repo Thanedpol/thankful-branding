@@ -12,7 +12,7 @@ import RelatedPosts from "@/components/RelatedPosts";
 import LatestNews from "@/components/LatestNews";
 import DonateBox from "@/components/DonateBox";
 import { LocalizedTitle, LocalizedExcerpt, LocalizedBody } from "@/components/BlogLocalized";
-import { blogPostingJsonLd } from "@/lib/seo";
+import { articleFaqJsonLd, blogPostingJsonLd } from "@/lib/seo";
 import { SECTION_PATH, sectionOf } from "@/lib/blog-sections";
 import { createClient } from "@/lib/supabase/server";
 import { createPublicClient } from "@/lib/supabase/public";
@@ -285,9 +285,10 @@ function PublishedPost({
   latest?: BlogPreview[];
 }) {
   const views = post.view_count ?? 0;
+  const faq = articleFaqJsonLd(post);
   return (
     <>
-      <JsonLd data={blogPostingJsonLd(post)} />
+      <JsonLd data={faq ? [blogPostingJsonLd(post), faq] : blogPostingJsonLd(post)} />
       <BlogViewTracker slug={post.slug} />
       <Navbar />
       <main className="min-h-screen pt-32">

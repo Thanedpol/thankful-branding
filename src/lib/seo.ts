@@ -222,6 +222,22 @@ export function blogPostingJsonLd(post: BlogPost | BlogPreview) {
   };
 }
 
+/** FAQPage for an article whose text has a "คำถามที่พบบ่อย" section: each <h3>
+ *  there is a question, the text under it the answer. Null when there is none. */
+export function articleFaqJsonLd(post: BlogPost) {
+  const section = (post.body ?? "").match(/<h2>คำถามที่พบบ่อย<\/h2>([\s\S]*?)(?=<h2|$)/)?.[1];
+  if (!section) return null;
+  const text = (html: string) =>
+    html.replace(/<[^>]+>/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+  const mainEntity = [...section.matchAll(/<h3>([\s\S]*?)<\/h3>\s*((?:<p>(?!<strong>อ่านต่อ)[\s\S]*?<\/p>\s*|<[uo]l>[\s\S]*?<\/[uo]l>\s*)+)/g)].map((m) => ({
+    "@type": "Question",
+    name: text(m[1]),
+    acceptedAnswer: { "@type": "Answer", text: text(m[2]) },
+  }));
+  if (!mainEntity.length) return null;
+  return { "@context": "https://schema.org", "@type": "FAQPage", "@id": `${SITE_URL}/blog/${post.slug}#faq`, inLanguage: "th", mainEntity };
+}
+
 // ── FAQ — helps answer engines (AEO/GEO) understand the site's entity. The
 // same items are exported so a visible FAQ section can stay in sync if added.
 export const FAQ_ITEMS: { q: string; a: string }[] = [
