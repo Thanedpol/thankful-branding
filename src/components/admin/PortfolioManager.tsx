@@ -106,7 +106,7 @@ function Editor({ item, onClose }: { item: Portfolio | null; onClose: () => void
   const [saveError, setSaveError] = useState<string | null>(null);
   return (
     <div ref={scrollRef} className="fixed inset-0 z-[90] flex items-start justify-center overflow-y-auto p-4 sm:p-8">
-      <div className="absolute inset-0 bg-space" onClick={guardClose(onClose)} />
+      <div className="fixed inset-0 bg-space" onClick={guardClose(onClose)} />
       <form
         {...formProps}
         // onSubmit, not `action`: React resets an action form's fields when the
