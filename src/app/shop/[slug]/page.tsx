@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import ProductView from "@/components/shop/ProductView";
+import { isGoogleLoginOn } from "@/lib/google-login";
 import { getProductBySlug } from "@/lib/shop-queries";
 
 export const revalidate = 60;
@@ -48,5 +49,11 @@ export default async function ShopProductPage({
   const product = await getProductBySlug(slug);
   if (!product) notFound();
 
-  return <ProductView product={product} canceled={canceled === "1"} />;
+  return (
+    <ProductView
+      product={product}
+      canceled={canceled === "1"}
+      googleLogin={await isGoogleLoginOn()}
+    />
+  );
 }

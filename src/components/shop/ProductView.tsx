@@ -19,10 +19,13 @@ export default function ProductView({
   product,
   canceled = false,
   preview = false,
+  googleLogin = false,
 }: {
   product: ShopProduct;
   canceled?: boolean;
   preview?: boolean;
+  /** Buyers can log in with Google later to fetch the file again. */
+  googleLogin?: boolean;
 }) {
   const soldOut = isSoldOut(product);
   const buyable = isBuyable(preview ? { ...product, status: "published" } : product);
@@ -128,7 +131,7 @@ export default function ProductView({
             <aside className="lg:sticky lg:top-28 lg:self-start">
               {buyable ? (
                 <div inert={preview}>
-                  <BuyPanel product={product} />
+                  <BuyPanel product={product} googleLogin={googleLogin} />
                 </div>
               ) : (
                 <div className="glass space-y-4 p-6">

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import { isGoogleLoginOn } from "@/lib/google-login";
 import { getOrderBySessionId } from "@/lib/shop-queries";
 import {
   DOWNLOAD_WINDOW_DAYS,
@@ -37,10 +38,10 @@ export default async function ShopSuccess({
           {!order ? (
             <Panel
               title="ไม่พบคำสั่งซื้อ"
-              body="ลิงก์นี้อาจหมดอายุหรือไม่ถูกต้อง หากคุณชำระเงินไปแล้ว ระบบจะส่งอีเมลยืนยันให้ภายในไม่กี่นาที"
+              body="ลิงก์นี้อาจหมดอายุหรือไม่ถูกต้อง หากคุณชำระเงินไปแล้ว ติดต่อ thank.2643@gmail.com พร้อมอีเมลที่ใช้ซื้อ"
             />
           ) : (
-            <OrderReceipt order={order} />
+            <OrderReceipt order={order} googleLogin={await isGoogleLoginOn()} />
           )}
 
           <div className="mt-8 text-center">
@@ -55,7 +56,7 @@ export default async function ShopSuccess({
   );
 }
 
-function OrderReceipt({ order }: { order: ShopOrder }) {
+function OrderReceipt({ order, googleLogin }: { order: ShopOrder; googleLogin: boolean }) {
   const pending = order.status === "pending";
   const downloadable = order.product_kind === "digital" && canDownload(order);
   const remaining = Math.max(0, order.download_limit - order.download_count);
@@ -84,7 +85,9 @@ function OrderReceipt({ order }: { order: ShopOrder }) {
         <p className="mx-auto mt-2 max-w-md text-sm text-muted">
           {pending
             ? "หน้านี้จะรีเฟรชเองอัตโนมัติ ไม่ต้องปิดหน้าต่างนี้"
-            : `เราส่งอีเมลยืนยันไปที่ ${order.buyer_email} เรียบร้อยแล้ว`}
+            : downloadable
+              ? "ชำระเงินเรียบร้อยแล้ว ดาวน์โหลดไฟล์ได้จากปุ่มด้านล่าง"
+              : "ชำระเงินเรียบร้อยแล้ว"}
         </p>
 
         <dl className="mt-8 space-y-3 border-t border-line/10 pt-6 text-left text-sm">
@@ -123,6 +126,23 @@ function OrderReceipt({ order }: { order: ShopOrder }) {
               {expires
                 ? `ลิงก์ใช้ได้ถึง ${expires} และดาวน์โหลดได้อีก ${remaining} ครั้ง`
                 : `ลิงก์ใช้ได้ ${DOWNLOAD_WINDOW_DAYS} วัน และดาวน์โหลดได้อีก ${remaining} ครั้ง`}
+            </p>
+            <p className="mt-3 text-sm leading-relaxed text-ink">
+              {googleLogin ? (
+                <>
+                  อยากโหลดอีกครั้งภายหลัง{" "}
+                  <Link
+                    href="/login?redirect=/my-books"
+                    className="text-cyan underline underline-offset-2"
+                  >
+                    เข้าสู่ระบบ
+                  </Link>{" "}
+                  ด้วย <span className="break-all">{order.buyer_email}</span> แล้วเปิด
+                  “หนังสือของฉัน”
+                </>
+              ) : (
+                "บันทึกลิงก์หน้านี้ไว้ ถ้าต้องการกลับมาดาวน์โหลดอีก"
+              )}
             </p>
           </div>
         )}

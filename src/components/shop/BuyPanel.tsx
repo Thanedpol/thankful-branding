@@ -1,13 +1,21 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { createClient } from "@/lib/supabase/client";
 import { billingLabel, billingSuffix, discountPercent, formatPrice } from "@/lib/shop";
 import type { ShopProduct } from "@/lib/types";
 
 const field =
   "w-full rounded-lg border border-line/10 bg-surface/[0.03] px-3 py-2 text-sm text-ink placeholder:text-ink/30 outline-none focus:border-cyan/50";
 
-export default function BuyPanel({ product }: { product: ShopProduct }) {
+export default function BuyPanel({
+  product,
+  googleLogin = false,
+}: {
+  product: ShopProduct;
+  googleLogin?: boolean;
+}) {
   // A subscription is always one seat — Stripe bills the recurring price itself.
   const isSubscription = product.billing !== "one_time";
   const max = product.stock ?? 99;
@@ -25,6 +33,17 @@ export default function BuyPanel({ product }: { product: ShopProduct }) {
     };
     window.addEventListener("pageshow", onShow);
     return () => window.removeEventListener("pageshow", onShow);
+  }, []);
+
+  // Logged in: buy with the same address, so the book shows up in "My books".
+  const emailRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    createClient()
+      .auth.getSession()
+      .then(({ data }) => {
+        const input = emailRef.current;
+        if (input && !input.value) input.value = data.session?.user.email ?? "";
+      });
   }, []);
 
   const qty = isSubscription ? 1 : quantity;
@@ -117,13 +136,22 @@ export default function BuyPanel({ product }: { product: ShopProduct }) {
 
       <div className="space-y-3 border-t border-line/10 pt-4">
         <input name="name" placeholder="ชื่อ-นามสกุล" className={field} />
-        <input
-          name="email"
-          type="email"
-          required
-          placeholder="อีเมล (สำหรับรับไฟล์และใบเสร็จ)"
-          className={field}
-        />
+        <div>
+          <input
+            ref={emailRef}
+            name="email"
+            type="email"
+            required
+            autoComplete="email"
+            placeholder="อีเมล (จำเป็น)"
+            className={field}
+          />
+          {googleLogin && product.kind === "digital" && (
+            <p className="mt-1.5 text-xs leading-relaxed text-muted">
+              แนะนำให้ใช้อีเมล Google จะได้ล็อกอินกลับมาดาวน์โหลดซ้ำได้ที่ “หนังสือของฉัน”
+            </p>
+          )}
+        </div>
         <input name="phone" placeholder="เบอร์โทร (ถ้ามี)" className={field} />
         <textarea
           name="note"
@@ -155,6 +183,16 @@ export default function BuyPanel({ product }: { product: ShopProduct }) {
 
       <p className="text-center text-xs text-muted">
         ชำระเงินอย่างปลอดภัยผ่าน Stripe
+      </p>
+      <p className="text-center text-xs leading-relaxed text-muted">
+        เราใช้ข้อมูลนี้เพื่อส่งมอบสินค้าและดูแลคำสั่งซื้อเท่านั้น การสั่งซื้อถือว่ายอมรับ{" "}
+        <Link href="/terms" className="text-cyan underline underline-offset-2">
+          ข้อกำหนดการใช้งาน
+        </Link>{" "}
+        และรับทราบ{" "}
+        <Link href="/privacy" className="text-cyan underline underline-offset-2">
+          นโยบายความเป็นส่วนตัว
+        </Link>
       </p>
     </form>
   );

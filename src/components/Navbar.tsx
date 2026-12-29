@@ -229,9 +229,10 @@ export default function Navbar() {
           <LanguageSwitcher />
           <ThemeToggle />
           {email ? (
-            <button onClick={signOut} className="btn-ghost !px-4 !py-2 text-xs">
-              {t("nav.logout")}
-            </button>
+            // Logging out is on the page itself; the bar has no room for both.
+            <Link href="/my-books" className="btn-neon !px-4 !py-2 text-xs">
+              {t("nav.myBooks")}
+            </Link>
           ) : (
             <Link href="/login" className="btn-neon !px-4 !py-2 text-xs">
               {t("nav.login")}
@@ -296,9 +297,18 @@ export default function Navbar() {
               </div>
             ))}
             {email ? (
-              <button onClick={signOut} className="btn-ghost mt-2 text-xs">
-                {t("nav.logout")}
-              </button>
+              <>
+                <Link
+                  href="/my-books"
+                  onClick={() => setOpen(false)}
+                  className="btn-neon mt-2 text-xs"
+                >
+                  {t("nav.myBooks")}
+                </Link>
+                <button onClick={signOut} className="btn-ghost text-xs">
+                  {t("nav.logout")}
+                </button>
+              </>
             ) : (
               <Link href="/login" className="btn-neon mt-2 text-xs">
                 {t("nav.login")}

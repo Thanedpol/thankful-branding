@@ -1,22 +1,24 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import AuthForm from "@/components/AuthForm";
+import { isGoogleLoginOn } from "@/lib/google-login";
 
-export const metadata = { title: "Login — Thank Thanedpol" };
+export const metadata = { title: "เข้าสู่ระบบ — Thank Thanedpol" };
 
-export default function LoginPage() {
+export default async function LoginPage() {
+  const google = await isGoogleLoginOn();
   return (
-    <main className="relative flex min-h-screen items-center justify-center overflow-hidden px-6">
+    <main className="relative flex min-h-screen items-center justify-center overflow-hidden px-6 py-20">
       <div className="absolute inset-0 bg-grid-faint bg-grid opacity-50" />
       <div className="absolute inset-0 bg-radial-fade" />
       <Link
         href="/"
         className="absolute left-6 top-6 font-mono text-xs uppercase tracking-wider text-muted hover:text-cyan"
       >
-        ← Home
+        ← Thankful
       </Link>
       <Suspense>
-        <AuthForm mode="login" />
+        <AuthForm mode="login" google={google} />
       </Suspense>
     </main>
   );

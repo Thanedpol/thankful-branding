@@ -53,7 +53,7 @@ const KIND_LABEL: Record<ShopProductKind, string> = {
 const BILLINGS: ShopBilling[] = ["one_time", "month", "year"];
 
 /** Starting text for a new file product; 5 is shop_orders.download_limit's default. */
-const DIGITAL_NOTE = `ชำระเงินแล้วดาวน์โหลดไฟล์ได้ทันที และส่งลิงก์ไปที่อีเมลด้วย ดาวน์โหลดได้ 5 ครั้งภายใน ${DOWNLOAD_WINDOW_DAYS} วัน`;
+const DIGITAL_NOTE = `ชำระเงินแล้วดาวน์โหลดไฟล์ได้ทันทีจากหน้ายืนยันคำสั่งซื้อ ลิงก์ใช้ได้ 5 ครั้งภายใน ${DOWNLOAD_WINDOW_DAYS} วัน`;
 
 /** What the last save did, for the message above the list. */
 type Saved = { id: string; slug: string; title: string; published: boolean };
