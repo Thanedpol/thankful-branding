@@ -3,7 +3,23 @@ import Link from "next/link";
 import { billingSuffix, discountPercent, formatPrice, isSoldOut } from "@/lib/shop";
 import type { ShopProduct } from "@/lib/types";
 
-export default function ProductCard({ product }: { product: ShopProduct }) {
+/** Only what the card draws, so the list doesn't send whole products to the browser. */
+export type CardProduct = Pick<
+  ShopProduct,
+  | "slug"
+  | "title"
+  | "tagline"
+  | "cover_image_url"
+  | "badge"
+  | "price"
+  | "compare_at_price"
+  | "currency"
+  | "billing"
+  | "stock"
+  | "external_url"
+>;
+
+export default function ProductCard({ product }: { product: CardProduct }) {
   const soldOut = isSoldOut(product);
   const off = discountPercent(product);
   const external = product.external_url;

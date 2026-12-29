@@ -1,7 +1,7 @@
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import Reveal from "@/components/Reveal";
-import ProductCard from "@/components/shop/ProductCard";
+import ShopBrowser, { type ShopItem } from "@/components/shop/ShopBrowser";
 import { listPublishedProducts } from "@/lib/shop-queries";
 import type { ShopProduct } from "@/lib/types";
 
@@ -23,9 +23,6 @@ export const metadata = {
 
 export default async function ShopIndex() {
   const products = await listPublishedProducts();
-  const digital = products.filter((p) => p.kind === "digital");
-  const services = products.filter((p) => p.kind === "service");
-  const split = digital.length > 0 && services.length > 0;
 
   return (
     <>
@@ -45,13 +42,8 @@ export default async function ShopIndex() {
           <div className="pb-24">
             {products.length === 0 ? (
               <EmptyShop />
-            ) : split ? (
-              <>
-                <Section title="สินค้าดิจิทัล" products={digital} />
-                <Section title="บริการ" products={services} />
-              </>
             ) : (
-              <Grid products={products} className="mt-10" />
+              <ShopBrowser items={products.map(toItem)} />
             )}
           </div>
         </div>
@@ -61,23 +53,39 @@ export default async function ShopIndex() {
   );
 }
 
-function Section({ title, products }: { title: string; products: ShopProduct[] }) {
-  return (
-    <section className="mt-14">
-      <h2 className="font-display text-2xl font-bold">{title}</h2>
-      <Grid products={products} className="mt-6" />
-    </section>
-  );
-}
-
-function Grid({ products, className }: { products: ShopProduct[]; className?: string }) {
-  return (
-    <div className={`grid gap-6 sm:grid-cols-2 lg:grid-cols-3 ${className ?? ""}`}>
-      {products.map((p) => (
-        <ProductCard key={p.id} product={p} />
-      ))}
-    </div>
-  );
+/** Trims a product to its card and gathers the words a search can find it by. */
+function toItem(p: ShopProduct): ShopItem {
+  return {
+    id: p.id,
+    slug: p.slug,
+    kind: p.kind,
+    title: p.title,
+    tagline: p.tagline,
+    cover_image_url: p.cover_image_url,
+    badge: p.badge,
+    price: p.price,
+    compare_at_price: p.compare_at_price,
+    currency: p.currency,
+    billing: p.billing,
+    stock: p.stock,
+    external_url: p.external_url,
+    createdAt: p.created_at,
+    text: [
+      p.title,
+      p.tagline,
+      p.badge,
+      ...p.features,
+      p.description?.replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&"),
+      p.kind === "digital" ? "ไฟล์ดิจิทัล" : "บริการ",
+      // The other ways people type "e-book".
+      /e-?book/i.test(`${p.title} ${p.tagline ?? ""}`) ? "ebook e-book อีบุ๊ก อีบุ๊ค หนังสือ" : "",
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .replace(/\s+/g, " ")
+      .normalize("NFC")
+      .toLowerCase(),
+  };
 }
 
 function EmptyShop() {
