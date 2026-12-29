@@ -52,6 +52,40 @@ export function isBuyable(p: ShopProduct): boolean {
   return p.status === "published" && !p.external_url && !isSoldOut(p) && p.price > 0;
 }
 
+/** Stripe refuses a THB charge below this. */
+const MIN_PRICE_THB = 1000;
+
+/**
+ * What still stops a product from being sold properly, in words for the admin.
+ * Empty means ready. The product form and the server both ask here, so neither
+ * can put a ฿0 product, or one with no file to deliver, in front of buyers.
+ */
+export function publishBlockers(
+  p: Pick<ShopProduct, "title" | "kind" | "price" | "currency" | "file_path" | "external_url">
+): string[] {
+  const missing: string[] = [];
+  if (!p.title.trim()) missing.push("ใส่ชื่อสินค้า");
+  if (p.price <= 0) missing.push("ตั้งราคาขาย");
+  else if (!p.external_url && p.currency.toLowerCase() === "thb" && p.price < MIN_PRICE_THB)
+    missing.push("ตั้งราคาอย่างน้อย 10 บาท (ขั้นต่ำของ Stripe)");
+  if (p.kind === "digital" && !p.external_url && !p.file_path)
+    missing.push("อัปโหลดไฟล์ที่ลูกค้าจะได้รับ");
+  return missing;
+}
+
+/**
+ * Readable name for a stored file. Uploads are saved as "<uuid>-<name>" with
+ * every non-ASCII letter turned into "_", so a Thai name ends up as underscores
+ * only; those fall back to `fallback` plus the extension.
+ */
+export function shopFileName(path: string, fallback: string): string {
+  const base = (path.split("/").pop() ?? path).replace(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}-/i, "");
+  const dot = base.lastIndexOf(".");
+  const stem = dot > 0 ? base.slice(0, dot) : base;
+  const ext = dot > 0 ? base.slice(dot) : "";
+  return /[a-z]{2}/i.test(stem) ? base : `${fallback}${ext}`;
+}
+
 export function billingSuffix(billing: ShopBilling): string {
   return billing === "month" ? " / เดือน" : billing === "year" ? " / ปี" : "";
 }

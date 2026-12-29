@@ -2,6 +2,7 @@ import ShopManager, { type ShopStats } from "@/components/admin/ShopManager";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/lib/demo-data";
 import { isRevenue } from "@/lib/shop";
+import { isStripeConfigured, siteOrigin, stripeWebhookSecret } from "@/lib/stripe";
 import type { ShopOrder, ShopProduct } from "@/lib/types";
 
 export const revalidate = 0;
@@ -49,5 +50,15 @@ export default async function AdminShopPage() {
     published: products.filter((p) => p.status === "published").length,
   };
 
-  return <ShopManager products={products} stats={stats} />;
+  return (
+    <ShopManager
+      products={products}
+      stats={stats}
+      payments={{
+        key: isStripeConfigured(),
+        webhook: !!stripeWebhookSecret(),
+        webhookUrl: `${siteOrigin()}/api/shop/webhook`,
+      }}
+    />
+  );
 }

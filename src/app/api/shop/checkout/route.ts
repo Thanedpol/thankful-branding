@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/lib/demo-data";
-import { getStripe, isStripeConfigured, siteOrigin } from "@/lib/stripe";
+import { canTakePayments, getStripe, siteOrigin } from "@/lib/stripe";
 import { isSoldOut, newOrderNo } from "@/lib/shop";
 import type { ShopProduct } from "@/lib/types";
 
@@ -20,7 +20,7 @@ function fail(message: string, status: number) {
 }
 
 export async function POST(request: Request) {
-  if (!isSupabaseConfigured() || !isStripeConfigured()) {
+  if (!isSupabaseConfigured() || !canTakePayments()) {
     return fail("ระบบชำระเงินยังไม่พร้อมใช้งาน กรุณาติดต่อผู้ขายโดยตรง", 503);
   }
 

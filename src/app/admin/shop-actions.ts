@@ -10,6 +10,7 @@ import {
   DOWNLOAD_WINDOW_DAYS,
   formatPrice,
   majorToMinor,
+  publishBlockers,
   slugifyProduct,
 } from "@/lib/shop";
 import { siteOrigin } from "@/lib/stripe";
@@ -103,7 +104,9 @@ function refreshShop(slug?: string | null) {
 }
 
 // ─── Products ───────────────────────────────────────────────────────────────
-export async function saveShopProduct(formData: FormData): Promise<{ error?: string }> {
+export async function saveShopProduct(
+  formData: FormData
+): Promise<{ error?: string; saved?: { id: string; slug: string; title: string; published: boolean } }> {
   // Returned, not thrown: production hides a thrown message from the editor.
   if (!(await isAdminAuthed()))
     return {
@@ -164,14 +167,34 @@ export async function saveShopProduct(formData: FormData): Promise<{ error?: str
     updated_at: new Date().toISOString(),
   };
 
-  const { error } = id
-    ? await supabase.from("shop_products").update(row).eq("id", id)
-    : await supabase.from("shop_products").insert(row);
+  if (status === "published") {
+    const missing = publishBlockers(row);
+    if (missing.length) return { error: `ยังเผยแพร่ไม่ได้ ต้องทำก่อน: ${missing.join(" · ")}` };
+  }
+
+  const table = supabase.from("shop_products");
+  const { data: savedRow, error } = await (id ? table.update(row).eq("id", id) : table.insert(row))
+    .select("id")
+    .single();
   if (error) return { error: `บันทึกสินค้าไม่สำเร็จ: ${error.message}` };
 
   refreshShop(slug);
   if (status === "published") after(() => pingIndexNow([`/shop/${slug}`, "/shop"]));
-  return {};
+  return {
+    saved: {
+      id: (savedRow as { id: string }).id,
+      slug,
+      title,
+      published: status === "published",
+    },
+  };
+}
+
+/** A one-minute link so the admin can check the paid file they uploaded. */
+export async function shopFileLink(path: string): Promise<{ url?: string; error?: string }> {
+  const supabase = await assertAdmin();
+  const { data, error } = await supabase.storage.from("shop-files").createSignedUrl(path, 60);
+  return error || !data ? { error: "เปิดไฟล์ไม่สำเร็จ ลองอัปโหลดใหม่อีกครั้ง" } : { url: data.signedUrl };
 }
 
 export async function deleteShopProduct(formData: FormData) {
@@ -196,11 +219,15 @@ export async function toggleShopProductStatus(formData: FormData) {
 
   const { data } = await supabase
     .from("shop_products")
-    .select("slug, status")
+    .select("*")
     .eq("id", id)
     .maybeSingle();
-  const current = data as { slug: string; status: string } | null;
+  const current = data as ShopProduct | null;
   if (!current) return;
+  if (current.status !== "published") {
+    const missing = publishBlockers(current);
+    if (missing.length) throw new Error(`ยังเผยแพร่ไม่ได้ ต้องทำก่อน: ${missing.join(" · ")}`);
+  }
 
   const { error } = await supabase
     .from("shop_products")

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/lib/demo-data";
-import { canDownload } from "@/lib/shop";
+import { canDownload, shopFileName } from "@/lib/shop";
 import type { ShopOrder } from "@/lib/types";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -47,9 +47,9 @@ export async function GET(
 
   const { data: product } = await admin
     .from("shop_products")
-    .select("file_path")
+    .select("file_path, slug")
     .eq("id", order.product_id ?? "")
-    .maybeSingle<{ file_path: string | null }>();
+    .maybeSingle<{ file_path: string | null; slug: string }>();
 
   if (!product?.file_path) {
     return problem("ยังไม่มีไฟล์สำหรับสินค้านี้", "กรุณาติดต่อผู้ขาย เราจะส่งไฟล์ให้ทางอีเมลครับ");
@@ -57,7 +57,9 @@ export async function GET(
 
   const { data: signed, error } = await admin.storage
     .from("shop-files")
-    .createSignedUrl(product.file_path, 60, { download: true });
+    .createSignedUrl(product.file_path, 60, {
+      download: shopFileName(product.file_path, product.slug),
+    });
 
   if (error || !signed) {
     console.error("[shop/download] signing failed", error);

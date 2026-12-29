@@ -1,4 +1,5 @@
 import Stripe from "stripe";
+import { SITE_URL } from "@/lib/seo";
 
 /**
  * Lazily-built Stripe client. The key is read at call time, not at import
@@ -24,10 +25,20 @@ export function stripeWebhookSecret(): string | null {
   return process.env.STRIPE_WEBHOOK_SECRET ?? null;
 }
 
+/**
+ * Ready to take money: the key opens the payment page, the webhook secret is
+ * what marks an order paid and sends the file. With only the key, buyers would
+ * pay and receive nothing, so checkout stays closed until both are set.
+ */
+export function canTakePayments(): boolean {
+  return isStripeConfigured() && !!stripeWebhookSecret();
+}
+
 /** Absolute base for Stripe's success/cancel redirects. Stripe rejects
  *  relative URLs, so this must be a full origin in production. */
 export function siteOrigin(): string {
   return (
-    process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, "") ?? "http://localhost:3000"
+    process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, "") ||
+    (process.env.NODE_ENV === "production" ? SITE_URL : "http://localhost:3000")
   );
 }
