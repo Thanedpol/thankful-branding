@@ -27,12 +27,22 @@ async function load(params: Params["params"]) {
   if (!found) return null;
   const { e, group } = found;
   const full = visibleSessions(e).map((s) => s.body ?? "").join("<hr>");
-  // A first paragraph "เขียนโดย …" names the writer: shown under the headline.
-  const byline = full.match(/^\s*<p>เขียนโดย\s+([^<]+)<\/p>/);
-  const writer = byline?.[1].trim();
+  // A first paragraph "เขียนโดย …" or "เจ้าของ Content นี้ คือ … เป็นคนเขียน"
+  // names the writer: shown under the headline in the owner's own words.
+  const byline = full.match(/^\s*<p>(เขียนโดย|เจ้าของ Content นี้ คือ)\s+([^<]+?)(\s+เป็นคนเขียน)?\s*<\/p>/);
+  const writer = byline && { lead: byline[1], name: byline[2].trim(), tail: byline[3] ?? "" };
   const body = byline ? full.slice(byline[0].length) : full;
   const text = body.replace(/<figure[\s\S]*?<\/figure>/g, " ").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
   return { e, group, body, writer, summary: text.slice(0, 155).trim(), date: contentDate(e.slug ?? "") };
+}
+
+/** "คุณ ก และทีม ข" is a person and a team; a plain name is one person. */
+function authors(name: string) {
+  const [person, team] = name.split(/\s*และทีม\s*/);
+  return [
+    { "@type": "Person", name: person.replace(/^คุณ/, "") },
+    ...(team ? [{ "@type": "Organization", name: team }] : []),
+  ];
 }
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
@@ -81,7 +91,7 @@ export default async function InsightistContentPost({ params }: Params) {
             headline: e.title,
             articleSection: group,
             datePublished: date,
-            ...(writer && { author: { "@type": "Person", name: writer.replace(/^คุณ/, "") }, creator: undefined }),
+            ...(writer && { author: authors(writer.name), creator: undefined }),
           },
           breadcrumbJsonLd([
             { name: "Home", path: "/" },
@@ -109,7 +119,12 @@ export default async function InsightistContentPost({ params }: Params) {
               {stats.map(([icon, label, n]) => (n ? <span key={label} title={label}>{icon} {fmtNum(n)}</span> : null))}
             </p>
             <h1 className="mt-4 font-display text-3xl font-bold leading-tight md:text-4xl">{e.title}</h1>
-            {writer && <p className="mt-4 text-sm text-muted">เขียนโดย <span className="font-medium text-ink">{writer}</span></p>}
+            {writer && (
+              <p className="mt-4 text-sm text-muted">
+                {writer.lead} <span className="font-medium text-ink">{writer.name}</span>
+                {writer.tail}
+              </p>
+            )}
             {e.image && (
               // eslint-disable-next-line @next/next/no-img-element
               <img
