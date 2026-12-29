@@ -16,13 +16,11 @@ export type CardProduct = Pick<
   | "currency"
   | "billing"
   | "stock"
-  | "external_url"
 >;
 
 export default function ProductCard({ product }: { product: CardProduct }) {
   const soldOut = isSoldOut(product);
   const off = discountPercent(product);
-  const external = product.external_url;
 
   const inner = (
     <>
@@ -82,14 +80,8 @@ export default function ProductCard({ product }: { product: CardProduct }) {
 
   const className = "glass glass-hover group flex h-full flex-col overflow-hidden";
 
-  if (external) {
-    return (
-      <a href={external} target="_blank" rel="noopener noreferrer" className={className}>
-        {inner}
-      </a>
-    );
-  }
-
+  // Always our own page first, even when the item is sold elsewhere: the buyer
+  // reads the details here, and that page's button leads to the other shop.
   return (
     <Link href={`/shop/${product.slug}`} className={className}>
       {inner}

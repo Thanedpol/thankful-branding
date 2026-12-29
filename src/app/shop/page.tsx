@@ -68,7 +68,6 @@ function toItem(p: ShopProduct): ShopItem {
     currency: p.currency,
     billing: p.billing,
     stock: p.stock,
-    external_url: p.external_url,
     createdAt: p.created_at,
     text: [
       p.title,
