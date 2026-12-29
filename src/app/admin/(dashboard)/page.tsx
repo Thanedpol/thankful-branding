@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/admin-auth";
 import Link from "next/link";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/lib/demo-data";
@@ -13,6 +14,7 @@ async function count(table: string, filter?: (q: any) => any) {
 }
 
 export default async function DashboardOverview() {
+  await requireAdmin();
   let portfolioCount = 0;
   let blogCount = 0;
   let unread = 0;

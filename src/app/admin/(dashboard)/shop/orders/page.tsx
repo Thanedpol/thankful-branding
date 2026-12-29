@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/admin-auth";
 import Link from "next/link";
 import ShopOrders from "@/components/admin/ShopOrders";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -7,6 +8,7 @@ import type { ShopOrder } from "@/lib/types";
 export const revalidate = 0;
 
 export default async function AdminShopOrdersPage() {
+  await requireAdmin();
   let orders: ShopOrder[] = [];
 
   if (isSupabaseConfigured()) {

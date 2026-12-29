@@ -6,7 +6,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 function AdminLoginForm() {
   const router = useRouter();
   const params = useSearchParams();
-  const redirect = params.get("redirect") || "/admin";
+  const asked = params.get("redirect") ?? "";
+  // Only ever back into the admin area, never to an address from a crafted link.
+  const redirect = /^\/admin(\/|$)/.test(asked) ? asked : "/admin";
 
   const [passcode, setPasscode] = useState("");
   const [loading, setLoading] = useState(false);

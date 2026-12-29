@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/admin-auth";
 import { savePressKit } from "@/app/admin/actions";
 import ImageUpload from "@/components/admin/ImageUpload";
 import FileUpload from "@/components/admin/FileUpload";
@@ -11,6 +12,7 @@ const field =
   "w-full rounded-lg border border-line/10 bg-surface/[0.03] px-3 py-2 text-sm text-ink placeholder:text-ink/30 outline-none focus:border-cyan/50";
 
 export default async function AdminPressKitPage() {
+  await requireAdmin();
   let k: PressKit | null = demoPressKit;
   if (isSupabaseConfigured()) {
     const { data } = await createAdminClient()

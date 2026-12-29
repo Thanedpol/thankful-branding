@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/admin-auth";
 import CollectionsManager from "@/components/admin/CollectionsManager";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/lib/demo-data";
@@ -13,6 +14,7 @@ export const maxDuration = 60;
 type PortfolioLink = { id: string; title: string; project_url: string | null };
 
 export default async function AdminCollectionsPage() {
+  await requireAdmin();
   let rows: Partial<PortfolioCollection>[] = [];
   let portfolios: PortfolioLink[] = [];
 

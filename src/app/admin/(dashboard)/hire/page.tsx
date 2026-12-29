@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/admin-auth";
 import HireManager, { type HireRow } from "@/components/admin/HireManager";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/lib/demo-data";
@@ -5,6 +6,7 @@ import { isSupabaseConfigured } from "@/lib/demo-data";
 export const revalidate = 0;
 
 export default async function AdminHirePage() {
+  await requireAdmin();
   let rows: HireRow[] = [];
   // False when the hire_works table doesn't exist yet (migration not run):
   // the manager then explains what to run, and the site keeps showing the

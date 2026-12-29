@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/admin-auth";
 import { toggleMessageRead, deleteMessage } from "@/app/admin/actions";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/lib/demo-data";
@@ -6,6 +7,7 @@ import type { ContactMessage } from "@/lib/types";
 export const revalidate = 0;
 
 export default async function AdminMessagesPage() {
+  await requireAdmin();
   let messages: ContactMessage[] = [];
   if (isSupabaseConfigured()) {
     const { data } = await createAdminClient()

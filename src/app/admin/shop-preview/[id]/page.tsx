@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import ProductView from "@/components/shop/ProductView";
-import { isAdminAuthed } from "@/lib/admin-auth";
+import { requireAdmin } from "@/lib/admin-auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { ShopProduct } from "@/lib/types";
 
@@ -10,7 +10,7 @@ export const metadata = { title: "ตัวอย่างสินค้า —
 
 /** What a product will look like in the shop, for the admin only. */
 export default async function ShopPreviewPage({ params }: { params: Promise<{ id: string }> }) {
-  if (!(await isAdminAuthed())) redirect("/admin/login");
+  await requireAdmin();
   const { id } = await params;
   const { data } = await createAdminClient()
     .from("shop_products")

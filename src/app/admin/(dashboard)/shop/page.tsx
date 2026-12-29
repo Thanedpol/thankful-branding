@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/admin-auth";
 import ShopManager, { type ShopStats } from "@/components/admin/ShopManager";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/lib/demo-data";
@@ -10,6 +11,7 @@ export const revalidate = 0;
 const DAY = 24 * 60 * 60 * 1000;
 
 export default async function AdminShopPage() {
+  await requireAdmin();
   let products: ShopProduct[] = [];
   let orders: Pick<ShopOrder, "status" | "amount_total" | "created_at">[] = [];
 

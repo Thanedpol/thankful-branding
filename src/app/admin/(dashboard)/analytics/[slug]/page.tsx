@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/admin-auth";
 import { safeDecode } from "@/lib/slugify";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -18,6 +19,7 @@ export default async function PostAnalyticsPage({
   params: Promise<{ slug: string }>;
   searchParams: Promise<{ range?: string; from?: string; to?: string }>;
 }) {
+  await requireAdmin();
   const { slug } = await params;
   const sp = await searchParams;
   const r = resolveRange(sp);

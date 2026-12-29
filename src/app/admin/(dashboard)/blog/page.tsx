@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/admin-auth";
 import BlogManager from "@/components/admin/BlogManager";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/lib/demo-data";
@@ -6,6 +7,7 @@ import type { BlogPost } from "@/lib/types";
 export const revalidate = 0;
 
 export default async function AdminBlogPage() {
+  await requireAdmin();
   let posts: BlogPost[] = [];
   if (isSupabaseConfigured()) {
     const admin = createAdminClient();
