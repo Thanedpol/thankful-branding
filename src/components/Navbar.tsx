@@ -11,7 +11,7 @@ import { ThemeToggle, LanguageSwitcher } from "@/components/Controls";
 
 type NavLink = { href: string; key: string; sub?: { href: string; key: string }[] };
 
-const ALL_LINKS: NavLink[] = [
+const LINKS: NavLink[] = [
   { href: "/#youtube", key: "nav.youtube" },
   {
     href: "/#about",
@@ -87,9 +87,7 @@ function SubscribeButton({ className = "", label }: { className?: string; label:
 export default function Navbar() {
   const router = useRouter();
   const supabase = createClient();
-  const { t, hasShop } = useApp();
-  // An empty shop is a dead end — the item appears once something is for sale.
-  const LINKS = ALL_LINKS.filter((l) => l.href !== "/shop" || hasShop);
+  const { t } = useApp();
   const [email, setEmail] = useState<string | null>(null);
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);

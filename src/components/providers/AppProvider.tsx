@@ -11,13 +11,11 @@ interface AppCtx {
   locale: Locale;
   setLocale: (l: Locale) => void;
   t: (key: string) => string;
-  /** Whether the shop has anything published — decided on the server. */
-  hasShop: boolean;
 }
 
 const Ctx = createContext<AppCtx | null>(null);
 
-export function AppProvider({ children, hasShop = false }: { children: React.ReactNode; hasShop?: boolean }) {
+export function AppProvider({ children }: { children: React.ReactNode }) {
   const [theme, setTheme] = useState<Theme>("dark");
   const [locale, setLocaleState] = useState<Locale>(DEFAULT_LOCALE);
 
@@ -52,7 +50,7 @@ export function AppProvider({ children, hasShop = false }: { children: React.Rea
   );
 
   return (
-    <Ctx.Provider value={{ theme, toggleTheme, locale, setLocale, t, hasShop }}>
+    <Ctx.Provider value={{ theme, toggleTheme, locale, setLocale, t }}>
       {children}
     </Ctx.Provider>
   );

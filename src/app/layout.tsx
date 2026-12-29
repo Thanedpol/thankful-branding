@@ -8,7 +8,6 @@ import {
 import "./globals.css";
 import { AppProvider } from "@/components/providers/AppProvider";
 import SiteBackdrop from "@/components/space/SiteBackdrop";
-import { hasPublishedProducts } from "@/lib/shop-flag";
 import { SITE_URL, SITE_NAME, SITE_DESCRIPTION, SITE_TITLE, BRAND } from "@/lib/seo";
 
 // Kanit and Anuphan are the fonts of the Thankful YouTube and TikTok clips.
@@ -111,13 +110,11 @@ export const metadata: Metadata = {
 // Applies the saved theme before paint to avoid a flash of the wrong mode.
 const noFlashTheme = `(function(){try{var t=localStorage.getItem('theme')||'dark';document.documentElement.dataset.theme=t;var l=localStorage.getItem('locale');if(l)document.documentElement.lang=l;}catch(e){document.documentElement.dataset.theme='dark';}})();`;
 
-export default async function RootLayout({
+export default function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const hasShop = await hasPublishedProducts();
-
   return (
     <html lang="th" data-theme="dark" suppressHydrationWarning>
       <head>
@@ -126,7 +123,7 @@ export default async function RootLayout({
       <body
         className={`${kanit.variable} ${anuphan.variable} ${shareTechMono.variable} ${notoSC.variable} font-body antialiased space-scope`}
       >
-        <AppProvider hasShop={hasShop}>
+        <AppProvider>
           <SiteBackdrop />
           {children}
         </AppProvider>
