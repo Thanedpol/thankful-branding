@@ -37,11 +37,21 @@ const nextConfig = {
     dangerouslyAllowSVG: true,
     contentDispositionType: "attachment",
     contentSecurityPolicy: "default-src 'self'; script-src 'none'; sandbox;",
-    // Allow any https image host — admins paste cover/thumbnail URLs from
-    // arbitrary sites (news CDNs, etc.), so the optimizer must accept them all.
+    // Vercel's free plan shrinks 5,000 pictures per 30 days, and every new
+    // picture × width counts, as does redoing one whose cache ran out. So: few
+    // widths, one quality, the longest useful cache (31 days), and only our own
+    // uploads. Pictures from other sites are shown as they are (SmartImage).
+    // Uploads get a new name each time, so a long cache never shows an old one.
+    deviceSizes: [640, 1200],
+    imageSizes: [128],
+    qualities: [75],
+    minimumCacheTTL: 2678400,
     remotePatterns: [
-      { protocol: "https", hostname: "**" },
-      { protocol: "http", hostname: "**" },
+      {
+        protocol: "https",
+        hostname: "izbuvhonlucynhzsrhfd.supabase.co",
+        pathname: "/storage/v1/object/public/**",
+      },
     ],
   },
 };

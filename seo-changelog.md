@@ -60,3 +60,4 @@
 | 2026-12-30 | /privacy | Says that reading counts also show which subjects interest readers, and that the source can be a named channel | Matches the new audience report in Admin | Checked on the live page |
 | 2026-12-30 | /privacy | Says that the approximate province is recorded for readers in Thailand | Matches the new province view in Admin | Checked on the live page |
 | 2026-12-30 | /privacy | Names the new measurements: device type, how far and how long an article is read, and the kind of link pressed next | Matches the reading report in Admin | Checked on the live page |
+| 2026-12-30 | Site-wide images | Two picture widths (640, 1200) plus one for logos, kept 31 days instead of about an hour; only our own uploads go through the optimizer | The free quota (5,000 per 30 days) had run out, so visitors were getting full-size originals | 10 pages on desktop and phone in a local production build: no broken pictures; other widths and other sites refused |
