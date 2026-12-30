@@ -10,6 +10,8 @@ export interface Sheet {
   rows: Cell[][]; // the first row is the header
   /** Puts a search-and-filter button on every column heading. */
   filter?: boolean;
+  /** Colours a range such as B2:H25 from white (0) to teal (the highest number). */
+  shade?: string;
 }
 
 const xml = (s: string) =>
@@ -24,7 +26,7 @@ const column = (i: number): string => (i >= 26 ? column(Math.floor(i / 26) - 1) 
 
 const filterRange = (rows: Cell[][]) => `A1:${column(rows[0].length - 1)}${rows.length}`;
 
-function sheetXml({ widths, rows, filter }: Sheet): string {
+function sheetXml({ widths, rows, filter, shade }: Sheet): string {
   const cols = widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("");
   const data = rows
     .map((row, r) => {
@@ -39,6 +41,10 @@ function sheetXml({ widths, rows, filter }: Sheet): string {
     .join("");
   return `${HEAD}<worksheet xmlns="${MAIN}"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${cols}</cols><sheetData>${data}</sheetData>${
     filter ? `<autoFilter ref="${filterRange(rows)}"/>` : ""
+  }${
+    shade
+      ? `<conditionalFormatting sqref="${shade}"><cfRule type="colorScale" priority="1"><colorScale><cfvo type="num" val="0"/><cfvo type="max"/><color rgb="FFFFFFFF"/><color rgb="FF63C1CC"/></colorScale></cfRule></conditionalFormatting>`
+      : ""
   }</worksheet>`;
 }
 

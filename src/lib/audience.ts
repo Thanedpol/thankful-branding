@@ -63,6 +63,10 @@ export function channelOf(host: string | null | undefined): string {
 // ─── Time, always in Thailand ────────────────────────────────────────────────
 export const DAYS = ["จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์", "อาทิตย์"];
 export const DAYPARTS = ["เช้า 05-11 น.", "กลางวัน 11-17 น.", "ค่ำ 17-22 น.", "ดึก 22-05 น."];
+/** "00.00-01.00" … "23.00-00.00", for the downloads. */
+export const HOURS = Array.from({ length: 24 }, (_, h) =>
+  [h, (h + 1) % 24].map((x) => `${String(x).padStart(2, "0")}.00`).join("-")
+);
 
 function bangkok(iso: string) {
   const d = new Date(new Date(iso).getTime() + 7 * 3_600_000);
@@ -70,6 +74,7 @@ function bangkok(iso: string) {
   return {
     date: d.toISOString().slice(0, 10),
     day: (d.getUTCDay() + 6) % 7,
+    hour: h,
     part: h >= 5 && h < 11 ? 0 : h >= 11 && h < 17 ? 1 : h >= 17 && h < 22 ? 2 : 3,
   };
 }
@@ -158,6 +163,8 @@ export interface AudienceReport {
   previous: number | null;
   /** views[day][daypart] */
   heat: number[][];
+  /** views[day][hour] */
+  hours: number[][];
   detail: { date: string; time: string; title: string; section: string; group: string; channel: string; source: string; country: string; province: string; views: number }[];
   insights: string[];
   /** What to do next, each with the number it rests on. */
@@ -249,6 +256,7 @@ export function buildAudience(
   const perGroup = new Map<string, { posts: Counter; channels: Counter; heat: number[][] }>();
   const perPost = new Map<string, Counter>();
   const heat = emptyHeat();
+  const hours = DAYS.map(() => HOURS.map(() => 0));
   const readers = new Map<string, Set<string>>();
   const detail = new Map<string, AudienceReport["detail"][number]>();
 
@@ -270,6 +278,7 @@ export function buildAudience(
     groupViews.add(group, reader);
     postViews.add(r.post_id, reader);
     heat[at.day][at.part]++;
+    hours[at.day][at.hour]++;
     cross.set(`${channel}|${group}`, (cross.get(`${channel}|${group}`) ?? 0) + 1);
 
     const step = Math.floor((Date.parse(at.date) - start) / DAY / stepDays);
@@ -293,7 +302,7 @@ export function buildAudience(
 
     const visit = {
       date: at.date,
-      time: DAYPARTS[at.part],
+      time: HOURS[at.hour],
       title: post?.title ?? r.slug,
       section: post && sectionOf({ tags: post.tags ?? [] }) === "data" ? "Data & Marketing" : "AI",
       group,
@@ -362,7 +371,8 @@ export function buildAudience(
     matrix: channelList.map((c) => groups.map((g) => cross.get(`${c.label}|${g.label}`) ?? 0)),
     previous: range.previous ?? null,
     heat,
-    detail: [...detail.values()].sort((a, b) => b.date.localeCompare(a.date) || b.views - a.views),
+    hours,
+    detail: [...detail.values()].sort((a, b) => b.date.localeCompare(a.date) || b.time.localeCompare(a.time) || b.views - a.views),
     insights: [],
     actions: [],
     truncated,

@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { requireAdmin } from "@/lib/admin-auth";
 import { resolveRange } from "@/lib/analytics-range";
-import { DAYPARTS, DAYS, HEAVY, loadAudience, percent, type AudienceReport, type Tally } from "@/lib/audience";
+import { DAYS, HEAVY, HOURS, loadAudience, percent, type AudienceReport, type Tally } from "@/lib/audience";
 import { buildAudiencePdf } from "@/lib/audience-pdf";
 import { SITE_URL } from "@/lib/seo";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -52,9 +52,11 @@ export async function GET(request: NextRequest) {
 }
 
 const detailRows = (r: AudienceReport): Cell[][] => [
-  ["วันที่", "ช่วงเวลา", "บทความ", "หมวด", "กลุ่มความสนใจ", "ช่องทาง", "เว็บที่มา", "ประเทศ", "จังหวัด", "ยอดอ่าน"],
+  ["วันที่", "เวลา (น.)", "บทความ", "หมวด", "กลุ่มความสนใจ", "ช่องทาง", "เว็บที่มา", "ประเทศ", "จังหวัด", "ยอดอ่าน"],
   ...r.detail.map((d) => [d.date, d.time, d.title, d.section, d.group, d.channel, d.source, d.country, d.province, d.views]),
 ];
+
+const sum = (n: number[]) => n.reduce((a, b) => a + b, 0);
 
 const findingRows = (r: AudienceReport): Cell[][] => [
   ...r.insights.map((t, i): Cell[] => [`ข้อสรุป ${i + 1}`, t]),
@@ -128,10 +130,15 @@ function sheetsOf(r: AudienceReport, from: string, to: string): Sheet[] {
     tally("เว็บที่มา", "เว็บที่มา", r.sources),
     {
       name: "วันและเวลา",
-      widths: [16, 18, 20, 18, 18, 12],
+      widths: [16, ...DAYS.map(() => 13), 12],
+      shade: `B2:H${HOURS.length + 1}`,
       rows: [
-        ["วัน", ...DAYPARTS, "รวม"],
-        ...DAYS.map((d, i): Cell[] => [d, ...r.heat[i], r.heat[i].reduce((a, b) => a + b, 0)]),
+        ["เวลา (น.)", ...DAYS, "รวม"],
+        ...HOURS.map((label, h): Cell[] => {
+          const row = r.hours.map((day) => day[h]);
+          return [label, ...row, sum(row)];
+        }),
+        ["รวม", ...r.hours.map(sum), r.views],
       ],
     },
     tally("ประเทศ", "ประเทศ", r.countries),

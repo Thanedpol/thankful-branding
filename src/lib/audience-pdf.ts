@@ -1,6 +1,6 @@
 import path from "path";
 import PDFDocument from "pdfkit";
-import { DAYPARTS, DAYS, HEAVY, percent, type AudienceReport, type Tally } from "@/lib/audience";
+import { DAYS, HEAVY, HOURS, percent, type AudienceReport, type Tally } from "@/lib/audience";
 
 /**
  * The audience report as an A4 PDF, for reading or sending on. The fonts are
@@ -14,6 +14,7 @@ const TRACK = "#e8eef2";
 const MARGIN = 48;
 
 const nf = (n: number) => n.toLocaleString("en-US");
+const sum = (n: number[]) => n.reduce((a, b) => a + b, 0);
 const words = new Intl.Segmenter("th", { granularity: "word" });
 
 /** Tone mark + sara am must be written nikhahit, tone, sara aa for the marks to stack. */
@@ -166,25 +167,41 @@ export function buildAudiencePdf(r: AudienceReport, from: string, to: string): P
       bars(r.provinces.slice(0, 20), r.provinces.reduce((a, p) => a + p.views, 0));
     }
 
+    // One row an hour, one column a day, on a single page.
+    const first = 78;
+    const cell = (width - first) / (DAYS.length + 1);
+    const step = 17;
+    const table = 20 + (HOURS.length + 1) * step;
+    if (y + 38 + table > bottom) {
+      doc.addPage();
+      y = MARGIN;
+    }
     heading("วันและเวลาที่คนอ่าน");
-    const first = 80;
-    const cell = (width - first) / DAYPARTS.length;
-    const most = Math.max(1, ...r.heat.flat());
-    room(20 + DAYS.length * 20);
+    const most = Math.max(1, ...r.hours.flat());
+    const center = (text: string, i: number, at: number) =>
+      put(text, MARGIN + first + cell * i + (cell - doc.widthOfString(shape(text))) / 2, at);
     style("text", 9, MUTED);
-    DAYPARTS.forEach((p, i) => put(p, MARGIN + first + cell * i + (cell - doc.widthOfString(p)) / 2, y));
+    put("เวลา (น.)", MARGIN, y);
+    [...DAYS, "รวม"].forEach((d, i) => center(d, i, y));
     y += 17;
-    DAYS.forEach((d, i) => {
-      style("text", 9.5);
-      put(d, MARGIN, y + 3);
-      r.heat[i].forEach((v, p) => {
-        const x = MARGIN + first + cell * p;
-        doc.rect(x + 1, y + 1, cell - 2, 18).fillOpacity(v ? 0.12 + 0.5 * (v / most) : 1).fill(v ? ACCENT : TRACK).fillOpacity(1);
-        style("text", 9.5, v ? INK : MUTED);
-        put(nf(v), x + (cell - doc.widthOfString(nf(v))) / 2, y + 3);
+    HOURS.forEach((label, h) => {
+      style("text", 9);
+      put(label, MARGIN, y + 2);
+      const row = r.hours.map((day) => day[h]);
+      row.forEach((v, i) => {
+        const x = MARGIN + first + cell * i;
+        doc.rect(x + 1, y + 1, cell - 2, step - 2).fillOpacity(v ? 0.12 + 0.5 * (v / most) : 1).fill(v ? ACCENT : TRACK).fillOpacity(1);
+        style("text", 9, v ? INK : MUTED);
+        center(nf(v), i, y + 2);
       });
-      y += 20;
+      style("strong", 9);
+      center(nf(sum(row)), DAYS.length, y + 2);
+      y += step;
     });
+    style("strong", 9);
+    put("รวม", MARGIN, y + 3);
+    [...r.hours.map(sum), r.views].forEach((v, i) => center(nf(v), i, y + 3));
+    y += step;
   }
 
   const pages = doc.bufferedPageRange().count;
