@@ -4,7 +4,7 @@ import type { Bucket, SeriesPoint } from "@/lib/types";
 // Shared analytics helpers used by the site-wide dashboard and the per-post one.
 
 export const DAY_MS = 86_400_000;
-export const PRESET_DAYS = [1, 7, 14, 90, 180, 365];
+export const PRESET_DAYS = [1, 7, 14, 30, 90, 180, 365];
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Pick a sensible bucket granularity for a span (in days). */
@@ -19,7 +19,7 @@ export function bucketFor(spanDays: number): Bucket {
 export function rangeLabel(days: number | null, from?: string, to?: string): string {
   if (days === null) return `${from} → ${to}`;
   if (days === 1) return "last 24 hours";
-  if (days < 30) return `last ${days} days`;
+  if (days <= 30) return `last ${days} days`;
   if (days < 365) return `last ${Math.round(days / 30)} months`;
   return "last 12 months";
 }

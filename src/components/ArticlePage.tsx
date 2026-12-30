@@ -133,8 +133,12 @@ function getRelatedPosts(slug: string, all: BlogPreview[]): BlogPreview[] {
 
 /** Newest published posts for the "Latest News" side rail (excludes current).
  *  `all` is already newest-first. */
-function getLatestPosts(excludeSlug: string, all: BlogPreview[]): BlogPreview[] {
-  return all.filter((p) => p.slug !== excludeSlug).slice(0, 5);
+/** Newest posts for the side rail. A Data & Marketing article lists only its own
+ *  section; an AI article lists the newest of both. */
+function getLatestPosts(excludeSlug: string, section: BlogSection, all: BlogPreview[]): BlogPreview[] {
+  return all
+    .filter((p) => p.slug !== excludeSlug && (section !== "data" || sectionOf(p) === "data"))
+    .slice(0, 5);
 }
 
 async function getPreviewBySlug(slug: string): Promise<BlogPreview | null> {
@@ -193,7 +197,7 @@ export default async function ArticlePage({ params, section }: ArticleParams & {
       inSection(demoPost);
       const all = await getPreviews();
       const related = getRelatedPosts(slug, all);
-      const latest = getLatestPosts(slug, all);
+      const latest = getLatestPosts(slug, section, all);
       return (
         <PublishedPost
           post={demoPost}
@@ -261,7 +265,7 @@ export default async function ArticlePage({ params, section }: ArticleParams & {
     getPreviews(),
   ]);
   const related = getRelatedPosts(slug, all);
-  const latest = getLatestPosts(slug, all);
+  const latest = getLatestPosts(slug, section, all);
   return (
     <PublishedPost
       post={post}
@@ -393,7 +397,7 @@ function PublishedPost({
           {/* Side rail: Donate scrolls away with the page, Latest News stays sticky. */}
           <div className="space-y-6">
             <DonateBox />
-            <LatestNews posts={latest} />
+            <LatestNews posts={latest} allHref={SECTION_PATH[sectionOf(post)]} />
           </div>
         </div>
 

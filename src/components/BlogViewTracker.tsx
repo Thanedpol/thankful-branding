@@ -29,6 +29,13 @@ export default function BlogViewTracker({ slug }: { slug: string }) {
     // Ignore self-referrals (navigating between our own pages).
     if (referrer && referrer === window.location.host) referrer = "";
 
+    // Apps such as LINE and TikTok hide where a tap came from. A shared link can
+    // name it instead: ?utm_source=line
+    if (!referrer) {
+      const source = new URLSearchParams(window.location.search).get("utm_source") ?? "";
+      if (/^[a-z0-9._-]{1,40}$/i.test(source)) referrer = source.toLowerCase();
+    }
+
     const body = JSON.stringify({ slug, referrer });
     // Prefer sendBeacon so the request survives an immediate navigation away.
     try {

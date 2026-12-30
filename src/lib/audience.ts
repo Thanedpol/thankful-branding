@@ -1,0 +1,465 @@
+import type { createAdminClient } from "@/lib/supabase/admin";
+import { postPath, sectionOf } from "@/lib/blog-sections";
+
+/**
+ * Who reads the blog, worked out from what they read. The view log holds no age,
+ * gender or job, so a "group" here means the interest behind the article: each
+ * post belongs to one group by its tags. Admin only; visitor hashes are used for
+ * counting and never leave this file.
+ */
+
+// ─── Interest groups ─────────────────────────────────────────────────────────
+export const GROUPS = {
+  business: "เจ้าของธุรกิจและสตาร์ทอัพ",
+  marketing: "คนทำการตลาดและข้อมูล",
+  tools: "คนใช้ AI ในงานและชีวิตประจำวัน",
+  tech: "คนสนใจโมเดล AI และหุ่นยนต์",
+  org: "คนทำงานองค์กรและผู้บริหาร",
+  education: "นักศึกษาและคนในวงการศึกษา",
+  news: "คนตามข่าว AI",
+  science: "คนสนใจวิทยาศาสตร์",
+} as const;
+export type GroupKey = keyof typeof GROUPS;
+
+// First match wins, so the specific subjects come before the broad ones.
+const RULES: [GroupKey, RegExp][] = [
+  ["science", /^(sci\b.*|science|วิทยาศาสตร์|astronomy|ดาราศาสตร์|quantum\b.*|earth|paleontology)$/i],
+  ["education", /^((ai )?การศึกษา|ธรรมศาสตร์|มหาวิทยาลัย|เด็กจบใหม่|เด็กไทย)$/i],
+  ["marketing", /^(data & marketing|marketing|crm|cdp|ai content|content creator)$/i],
+  ["org", /^(bdi\b.*|the story thailand\b.*|event to grasp|the secret sauce|ai governance|report)$/i],
+  ["news", /^(ข่าว ai|ai ฉับไว news|ข่าวเทคโนโลยี)$/i],
+  ["tech", /^(ai ภาษาไทย|ai ถอดเสียง|ai เสียงพูด|robot.*|หุ่นยนต์|humanoid|physical ai|embodied ai|open-source|deepseek|moonshot ai|cyber|agents?|infrastructure)$/i],
+  ["tools", /^(ดูดวง ai|กล้องวงจรปิด ai|ai วิดีโอ|ai ฟรี)$/i],
+  ["business", /^(ai startup\b.*|startup.*|ai ค้าปลีก|retail|e-commerce.*|business|ระดมทุน|ai transformation)$/i],
+  ["tools", /^(claude.*|chatgpt|openai|anthropic|gemini.*|google|ชีวิตติด ai|ai video|vdo|canva|mcp|codex.*|genspark|perplexity|higgsfield|bytedance|samsung|rookie to realize)$/i],
+];
+
+export function groupOf(tags: string[] | null | undefined): GroupKey {
+  const clean = (tags ?? []).map((t) => t.trim());
+  return RULES.find(([, re]) => clean.some((t) => re.test(t)))?.[0] ?? "news";
+}
+
+// ─── Channels ────────────────────────────────────────────────────────────────
+const CHANNELS: [string, RegExp][] = [
+  ["AI แชต (ChatGPT, Perplexity ฯลฯ)", /chatgpt|openai|perplexity|claude\.ai|gemini\.google|copilot/],
+  ["อีเมล", /^mail\.|outlook\./],
+  ["Facebook", /facebook|^fb(\.|$)/],
+  ["Instagram", /instagram|^ig$/],
+  ["TikTok", /tiktok/],
+  ["YouTube", /youtu\.?be|^yt$/],
+  ["LINE", /(^|\.)line\.me|^line$/],
+  ["X, LinkedIn และโซเชียลอื่น", /^t\.co$|twitter|(^|\.)x\.com|linkedin|lnkd|threads|reddit|pantip/],
+  ["ค้นหา (Google, Bing ฯลฯ)", /google\.|bing\.|yahoo\.|duckduckgo/],
+];
+export const DIRECT = "เข้าตรงหรือไม่ทราบที่มา";
+
+export function channelOf(host: string | null | undefined): string {
+  const h = (host ?? "").toLowerCase();
+  if (!h) return DIRECT;
+  return CHANNELS.find(([, re]) => re.test(h))?.[0] ?? "เว็บไซต์อื่น";
+}
+
+// ─── Time, always in Thailand ────────────────────────────────────────────────
+export const DAYS = ["จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์", "อาทิตย์"];
+export const DAYPARTS = ["เช้า 05-11 น.", "กลางวัน 11-17 น.", "ค่ำ 17-22 น.", "ดึก 22-05 น."];
+
+function bangkok(iso: string) {
+  const d = new Date(new Date(iso).getTime() + 7 * 3_600_000);
+  const h = d.getUTCHours();
+  return {
+    date: d.toISOString().slice(0, 10),
+    day: (d.getUTCDay() + 6) % 7,
+    part: h >= 5 && h < 11 ? 0 : h >= 11 && h < 17 ? 1 : h >= 17 && h < 22 ? 2 : 3,
+  };
+}
+
+const regionNames = new Intl.DisplayNames(["th"], { type: "region" });
+function countryName(code: string | null) {
+  if (!code) return "ไม่ทราบ";
+  try {
+    return regionNames.of(code) ?? code;
+  } catch {
+    return code;
+  }
+}
+
+// ─── The report ──────────────────────────────────────────────────────────────
+interface ViewRow {
+  viewed_at: string;
+  post_id: string;
+  slug: string;
+  referrer: string | null;
+  country: string | null;
+  visitor_hash: string | null;
+}
+interface PostRow {
+  id: string;
+  title: string;
+  slug: string;
+  tags: string[] | null;
+  view_count: number | null;
+}
+
+export interface Tally {
+  label: string;
+  views: number;
+  readers: number;
+}
+export interface GroupTally extends Tally {
+  topPost: string;
+  topPostPath: string;
+  topChannel: string;
+  bestTime: string;
+  /** Where the true share could lie, given how few or many views there are (95%). */
+  low: number;
+  high: number;
+}
+export interface PostTally extends Tally {
+  slug: string;
+  path: string;
+  /** Views since the post was published. */
+  total: number;
+  section: string;
+  group: string;
+  topChannel: string;
+}
+export interface AudienceReport {
+  /** Views in this report, without the ones left out below. */
+  views: number;
+  /** Views left out: someone who opened HEAVY or more articles in one day. */
+  excluded: number;
+  readers: number;
+  /** Readers who opened two or more articles on the same day. */
+  multiReaders: number;
+  groups: GroupTally[];
+  posts: PostTally[];
+  channels: Tally[];
+  sources: Tally[];
+  countries: Tally[];
+  daily: Tally[];
+  trend: {
+    /** First day of each step; a step is a day, or a week in long ranges. */
+    steps: string[];
+    weekly: boolean;
+    posts: { label: string; views: number[] }[];
+    channels: { label: string; views: number[] }[];
+  };
+  /** views[channel][group], in the order of `channels` and `groups`. */
+  matrix: number[][];
+  /** Views in the equally long period just before this one; null when unknown. */
+  previous: number | null;
+  /** views[day][daypart] */
+  heat: number[][];
+  detail: { date: string; time: string; title: string; section: string; group: string; channel: string; source: string; country: string; views: number }[];
+  insights: string[];
+  /** What to do next, each with the number it rests on. */
+  actions: { title: string; why: string }[];
+  /** The log was longer than MAX_ROWS, so only the newest rows were read. */
+  truncated: boolean;
+}
+
+/** Opening this many articles in a day looks like checking the site or a bot, and
+ *  one such visitor would outweigh every real reader at the current traffic. */
+export const HEAVY = 8;
+
+const PAGE = 1000;
+const MAX_ROWS = 50_000;
+
+class Counter {
+  private m = new Map<string, { views: number; readers: Set<string> }>();
+  add(label: string, reader: string) {
+    const e = this.m.get(label) ?? { views: 0, readers: new Set<string>() };
+    e.views++;
+    if (reader) e.readers.add(reader);
+    this.m.set(label, e);
+  }
+  list(): Tally[] {
+    return [...this.m]
+      .map(([label, e]) => ({ label, views: e.views, readers: e.readers.size }))
+      .sort((a, b) => b.views - a.views || a.label.localeCompare(b.label, "th"));
+  }
+}
+
+export const percent = (part: number, whole: number) => (whole ? Math.round((part / whole) * 100) : 0);
+
+function busiest(heat: number[][]): string {
+  let best = 0;
+  let label = "";
+  heat.forEach((row, d) =>
+    row.forEach((v, p) => {
+      if (v > best) {
+        best = v;
+        label = `วัน${DAYS[d]} ช่วง${DAYPARTS[p]}`;
+      }
+    })
+  );
+  return label;
+}
+const emptyHeat = () => DAYS.map(() => DAYPARTS.map(() => 0));
+
+/** Wilson score interval, in whole percent. */
+function likelyShare(k: number, n: number): { low: number; high: number } {
+  if (!n) return { low: 0, high: 0 };
+  const z = 1.96;
+  const p = k / n;
+  const d = 1 + (z * z) / n;
+  const mid = (p + (z * z) / (2 * n)) / d;
+  const half = (z * Math.sqrt((p * (1 - p)) / n + (z * z) / (4 * n * n))) / d;
+  return { low: Math.max(0, Math.round((mid - half) * 100)), high: Math.min(100, Math.round((mid + half) * 100)) };
+}
+
+const DAY = 86_400_000;
+
+export function buildAudience(
+  log: ViewRow[],
+  posts: PostRow[],
+  range: { fromISO: string; toISO: string; previous?: number | null },
+  truncated = false
+): AudienceReport {
+  const opened = new Map<string, number>();
+  for (const v of log) if (v.visitor_hash) opened.set(v.visitor_hash, (opened.get(v.visitor_hash) ?? 0) + 1);
+  const rows = log.filter((v) => (opened.get(v.visitor_hash ?? "") ?? 0) < HEAVY);
+
+  const start = Date.parse(bangkok(range.fromISO).date);
+  const days = Math.round((Date.parse(bangkok(range.toISO).date) - start) / DAY) + 1;
+  const stepDays = days > 45 ? 7 : 1;
+  const steps = Array.from({ length: Math.ceil(days / stepDays) }, (_, i) =>
+    new Date(start + i * stepDays * DAY).toISOString().slice(0, 10)
+  );
+  const line = () => steps.map(() => 0);
+  const postTrend = new Map<string, number[]>();
+  const channelTrend = new Map<string, number[]>();
+  const cross = new Map<string, number>();
+  const byId = new Map(posts.map((p) => [p.id, p]));
+  const channels = new Counter();
+  const sources = new Counter();
+  const countries = new Counter();
+  const daily = new Counter();
+  const groupViews = new Counter();
+  const postViews = new Counter();
+  const perGroup = new Map<string, { posts: Counter; channels: Counter; heat: number[][] }>();
+  const perPost = new Map<string, Counter>();
+  const heat = emptyHeat();
+  const readers = new Map<string, Set<string>>();
+  const detail = new Map<string, AudienceReport["detail"][number]>();
+
+  for (const r of rows) {
+    const post = byId.get(r.post_id);
+    const at = bangkok(r.viewed_at);
+    // The hash already changes every day, so one reader on two days counts twice.
+    const reader = r.visitor_hash ?? "";
+    const group = GROUPS[groupOf(post?.tags)];
+    const channel = channelOf(r.referrer);
+    const source = r.referrer || DIRECT;
+    const country = countryName(r.country);
+
+    channels.add(channel, reader);
+    sources.add(source, reader);
+    countries.add(country, reader);
+    daily.add(at.date, reader);
+    groupViews.add(group, reader);
+    postViews.add(r.post_id, reader);
+    heat[at.day][at.part]++;
+    cross.set(`${channel}|${group}`, (cross.get(`${channel}|${group}`) ?? 0) + 1);
+
+    const step = Math.floor((Date.parse(at.date) - start) / DAY / stepDays);
+    for (const [trend, key] of [[postTrend, r.post_id], [channelTrend, channel]] as const) {
+      const t = trend.get(key) ?? line();
+      if (step >= 0 && step < t.length) t[step]++;
+      trend.set(key, t);
+    }
+
+    const g = perGroup.get(group) ?? { posts: new Counter(), channels: new Counter(), heat: emptyHeat() };
+    g.posts.add(r.post_id, reader);
+    g.channels.add(channel, reader);
+    g.heat[at.day][at.part]++;
+    perGroup.set(group, g);
+
+    const pc = perPost.get(r.post_id) ?? new Counter();
+    pc.add(channel, reader);
+    perPost.set(r.post_id, pc);
+
+    if (reader) readers.set(reader, (readers.get(reader) ?? new Set()).add(r.post_id));
+
+    const visit = {
+      date: at.date,
+      time: DAYPARTS[at.part],
+      title: post?.title ?? r.slug,
+      section: post && sectionOf({ tags: post.tags ?? [] }) === "data" ? "Data & Marketing" : "AI",
+      group,
+      channel,
+      source,
+      country,
+    };
+    const key = JSON.stringify(visit);
+    const seen = detail.get(key);
+    if (seen) seen.views++;
+    else detail.set(key, { ...visit, views: 1 });
+  }
+
+  const titleOf = (id: string) => byId.get(id)?.title ?? "บทความที่ลบแล้ว";
+  const pathOf = (id: string) => {
+    const p = byId.get(id);
+    return p ? postPath(p) : "";
+  };
+
+  const groups: GroupTally[] = groupViews.list().map((t) => {
+    const g = perGroup.get(t.label)!;
+    const top = g.posts.list()[0].label;
+    return {
+      ...t,
+      topPost: titleOf(top),
+      topPostPath: pathOf(top),
+      topChannel: g.channels.list()[0].label,
+      bestTime: busiest(g.heat),
+      ...likelyShare(t.views, rows.length),
+    };
+  });
+  const channelList = channels.list();
+
+  const report: AudienceReport = {
+    views: rows.length,
+    excluded: log.length - rows.length,
+    readers: readers.size,
+    multiReaders: [...readers.values()].filter((s) => s.size > 1).length,
+    groups,
+    posts: postViews.list().map((t) => {
+      const p = byId.get(t.label);
+      return {
+        ...t,
+        label: titleOf(t.label),
+        slug: p?.slug ?? "",
+        path: pathOf(t.label),
+        total: Math.max(p?.view_count ?? 0, t.views),
+        section: p && sectionOf({ tags: p.tags ?? [] }) === "data" ? "Data & Marketing" : "AI",
+        group: GROUPS[groupOf(p?.tags)],
+        topChannel: perPost.get(t.label)!.list()[0].label,
+      };
+    }),
+    channels: channelList,
+    sources: sources.list(),
+    countries: countries.list(),
+    daily: daily.list().sort((a, b) => a.label.localeCompare(b.label)),
+    trend: {
+      steps,
+      weekly: stepDays === 7,
+      posts: postViews.list().slice(0, 6).map((t) => ({ label: titleOf(t.label), views: postTrend.get(t.label)! })),
+      channels: channelList.slice(0, 6).map((t) => ({ label: t.label, views: channelTrend.get(t.label)! })),
+    },
+    matrix: channelList.map((c) => groups.map((g) => cross.get(`${c.label}|${g.label}`) ?? 0)),
+    previous: range.previous ?? null,
+    heat,
+    detail: [...detail.values()].sort((a, b) => b.date.localeCompare(a.date) || b.views - a.views),
+    insights: [],
+    actions: [],
+    truncated,
+  };
+  report.insights = insightsOf(report);
+  report.actions = actionsOf(report);
+  return report;
+}
+
+/** The findings in plain Thai, with how far to trust them. */
+function insightsOf(r: AudienceReport): string[] {
+  if (!r.views) return [];
+  const out: string[] = [];
+  const [first, second] = r.groups;
+  if (r.previous !== null && r.previous >= 20) {
+    const change = Math.round(((r.views + r.excluded - r.previous) / r.previous) * 100);
+    out.push(
+      change === 0
+        ? "ยอดอ่านเท่ากับช่วงก่อนหน้าที่ยาวเท่ากัน"
+        : `ยอดอ่าน${change > 0 ? "เพิ่มขึ้น" : "ลดลง"} ${Math.abs(change)}% จากช่วงก่อนหน้าที่ยาวเท่ากัน (${r.previous.toLocaleString()} ครั้ง)`
+    );
+  }
+  out.push(
+    `กลุ่มที่อ่านมากที่สุดคือ${first.label} ${percent(first.views, r.views)}% ของยอดอ่าน` +
+      (second ? ` รองลงมาคือ${second.label} ${percent(second.views, r.views)}%` : "") +
+      (second && second.high >= first.low ? " สองกลุ่มนี้ยังใกล้กันเกินกว่าจะบอกว่ากลุ่มไหนนำจริง" : "")
+  );
+  const known = r.channels.filter((c) => c.label !== DIRECT);
+  const direct = r.channels.find((c) => c.label === DIRECT);
+  if (known[0])
+    out.push(
+      `ช่องทางที่ระบุได้และพาคนมามากที่สุดคือ ${known[0].label} ${known[0].views.toLocaleString()} ครั้ง` +
+        (direct ? ` ส่วนอีก ${percent(direct.views, r.views)}% ไม่ทราบที่มา` : "")
+    );
+  out.push(`คนอ่านมากที่สุดใน${busiest(r.heat)}`);
+  if (r.readers)
+    out.push(`ผู้อ่าน ${percent(r.multiReaders, r.readers)}% เปิดอ่านมากกว่า 1 บทความในวันเดียวกัน`);
+  if (r.posts.length > 5)
+    out.push(
+      `3 บทความแรกรวมกันได้ ${percent(r.posts.slice(0, 3).reduce((a, p) => a + p.views, 0), r.views)}% ของยอดอ่าน จากทั้งหมด ${r.posts.length} บทความที่มีคนเปิด`
+    );
+  if (r.views < FEW)
+    out.push(`ช่วงนี้มียอดอ่าน ${r.views.toLocaleString()} ครั้ง ยังน้อยเกินจะสรุปแน่ชัด ใช้ดูแนวโน้มก่อน`);
+  return out;
+}
+
+/** Below this many views, shares move a lot from one reader to the next. */
+const FEW = 300;
+
+function actionsOf(r: AudienceReport): AudienceReport["actions"] {
+  if (!r.views) return [];
+  const out: AudienceReport["actions"] = [];
+  const top = r.groups[0];
+  out.push({
+    title: `เขียนเรื่องสำหรับ${top.label}ต่ออีก 1-2 บทความ`,
+    why: `กลุ่มนี้คือ ${percent(top.views, r.views)}% ของยอดอ่าน เรื่องที่คนเปิดมากที่สุดคือ "${top.topPost}"`,
+  });
+  const direct = r.channels.find((c) => c.label === DIRECT);
+  if (direct && percent(direct.views, r.views) >= 40)
+    out.push({
+      title: "เติม ?utm_source=line (หรือ tiktok, youtube) ท้ายลิงก์ที่แชร์",
+      why: `ตอนนี้ ${percent(direct.views, r.views)}% ไม่ทราบที่มา เติมแล้วจะรู้ว่าโพสต์ไหนพาคนมา`,
+    });
+  out.push({ title: `ลองลงบทความใหม่ก่อน${busiest(r.heat)}`, why: "เป็นช่วงที่มีคนอ่านมากที่สุดในรอบนี้" });
+  if (r.readers >= 20 && percent(r.multiReaders, r.readers) < 25)
+    out.push({
+      title: "ใส่ลิงก์อ่านต่อกลางบทความที่คนเข้ามากที่สุด",
+      why: `มีผู้อ่านแค่ ${percent(r.multiReaders, r.readers)}% ที่เปิดอ่านเรื่องที่สอง เริ่มที่ "${r.posts[0].label}"`,
+    });
+  return out;
+}
+
+export async function loadAudience(
+  admin: ReturnType<typeof createAdminClient>,
+  fromISO: string,
+  toISO: string
+): Promise<AudienceReport | null> {
+  const rows: ViewRow[] = [];
+  let truncated = false;
+  const postsP = admin.from("blog_posts").select("id, title, slug, tags, view_count");
+  const span = Date.parse(toISO) - Date.parse(fromISO);
+  const previousP = admin.rpc("blog_range_totals", {
+    p_from: new Date(Date.parse(fromISO) - span).toISOString(),
+    p_to: fromISO,
+  });
+  for (let at = 0; ; at += PAGE) {
+    if (at >= MAX_ROWS) {
+      truncated = true;
+      break;
+    }
+    const { data, error } = await admin
+      .from("blog_views")
+      .select("viewed_at, post_id, slug, referrer, country, visitor_hash")
+      .gte("viewed_at", fromISO)
+      .lte("viewed_at", toISO)
+      .order("id", { ascending: false })
+      .range(at, at + PAGE - 1);
+    if (error) {
+      console.error("[audience] views failed", error.message);
+      return null;
+    }
+    rows.push(...((data as ViewRow[]) ?? []));
+    if (!data || data.length < PAGE) break;
+  }
+  const { data: posts, error } = await postsP;
+  if (error) {
+    console.error("[audience] posts failed", error.message);
+    return null;
+  }
+  const { data: before, error: beforeError } = await previousP;
+  const previous = beforeError ? null : Number((before as { total: number }[] | null)?.[0]?.total ?? 0);
+  return buildAudience(rows, (posts as PostRow[]) ?? [], { fromISO, toISO, previous }, truncated);
+}

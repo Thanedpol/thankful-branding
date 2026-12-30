@@ -16,6 +16,11 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, demo: true });
   }
 
+  // Search crawlers and automated browsers run the page's script too; they aren't readers.
+  if (/bot\b|crawl|spider|headless|lighthouse|preview/i.test(request.headers.get("user-agent") ?? "")) {
+    return NextResponse.json({ ok: true, skipped: "automated" });
+  }
+
   let slug = "";
   let referrer = "";
   try {

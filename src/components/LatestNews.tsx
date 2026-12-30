@@ -43,7 +43,14 @@ function formatDate(iso: string | null, locale: string) {
  * gradient header, so it reads as a cyber transmission feed rather than a plain
  * headline list. Reuses the same locale-aware title logic as BlogCard.
  */
-export default function LatestNews({ posts }: { posts: BlogPreview[] }) {
+export default function LatestNews({
+  posts,
+  allHref = "/ai",
+}: {
+  posts: BlogPreview[];
+  /** Where the "see all" link goes: the list of the section being read. */
+  allHref?: string;
+}) {
   const t = useT();
   const { locale } = useApp();
   if (!posts.length) return null;
@@ -109,7 +116,7 @@ export default function LatestNews({ posts }: { posts: BlogPreview[] }) {
 
         {/* Footer link */}
         <Link
-          href="/ai"
+          href={allHref}
           className="flex items-center justify-center border-t border-line/[0.08] px-5 py-3.5 font-mono text-xs uppercase tracking-wider text-cyan transition-colors hover:bg-cyan/[0.06]"
         >
           {t("blog.latest.all")}

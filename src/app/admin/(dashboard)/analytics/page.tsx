@@ -4,89 +4,19 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/lib/demo-data";
 import ViewsChart from "@/components/admin/ViewsChart";
 import AnalyticsRangePicker from "@/components/admin/AnalyticsRangePicker";
+import AudienceExplorer from "@/components/admin/AudienceExplorer";
+import AnalyticsBreakdown from "@/components/admin/AnalyticsBreakdown";
+import { demoSeries, resolveRange, safeRpc } from "@/lib/analytics-range";
+import { loadAudience, type AudienceReport } from "@/lib/audience";
 import type {
   BlogViewTotals,
   SeriesPoint,
-  Bucket,
   RangeTotals,
   TopPost,
   DimensionCount,
 } from "@/lib/types";
 
 export const revalidate = 0;
-
-const DAY_MS = 86_400_000;
-const PRESET_DAYS = [1, 7, 14, 90, 180, 365];
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-
-/** Pick a sensible bucket granularity for a span (in days). */
-function bucketFor(spanDays: number): Bucket {
-  if (spanDays <= 2) return "hour";
-  if (spanDays <= 45) return "day";
-  if (spanDays <= 183) return "week";
-  return "month";
-}
-
-/** Human label for the chart header. */
-function rangeLabel(days: number | null, from?: string, to?: string): string {
-  if (days === null) return `${from} → ${to}`;
-  if (days === 1) return "last 24 hours";
-  if (days < 30) return `last ${days} days`;
-  if (days < 365) return `last ${Math.round(days / 30)} months`;
-  return "last 12 months";
-}
-
-// ─── Demo series (renders the full dashboard with no backend) ────────────────
-function stepDate(d: Date, bucket: Bucket): Date {
-  const n = new Date(d);
-  if (bucket === "hour") n.setUTCHours(n.getUTCHours() + 1);
-  else if (bucket === "day") n.setUTCDate(n.getUTCDate() + 1);
-  else if (bucket === "week") n.setUTCDate(n.getUTCDate() + 7);
-  else n.setUTCMonth(n.getUTCMonth() + 1);
-  return n;
-}
-function truncDate(d: Date, bucket: Bucket): Date {
-  const n = new Date(d);
-  n.setUTCMilliseconds(0);
-  n.setUTCSeconds(0);
-  n.setUTCMinutes(0);
-  if (bucket !== "hour") n.setUTCHours(0);
-  if (bucket === "week") n.setUTCDate(n.getUTCDate() - ((n.getUTCDay() + 6) % 7));
-  if (bucket === "month") n.setUTCDate(1);
-  return n;
-}
-function demoSeries(from: Date, to: Date, bucket: Bucket): SeriesPoint[] {
-  const pts: SeriesPoint[] = [];
-  let cur = truncDate(from, bucket);
-  let i = 0;
-  while (cur <= to && i < 800) {
-    const views = 8 + Math.round(24 * Math.abs(Math.sin(i / 3.1))) + (i % 4);
-    pts.push({ bucket_start: cur.toISOString(), views });
-    cur = stepDate(cur, bucket);
-    i++;
-  }
-  return pts;
-}
-
-// ─── Safe RPC wrapper: any failure (incl. "migration not run") → fallback ─────
-async function safeRpc<T>(
-  admin: ReturnType<typeof createAdminClient>,
-  fn: string,
-  params: Record<string, unknown>,
-  fallback: T
-): Promise<T> {
-  try {
-    const { data, error } = await admin.rpc(fn, params);
-    if (error) {
-      console.error(`[analytics] ${fn} failed`, error.message);
-      return fallback;
-    }
-    return (data as T) ?? fallback;
-  } catch (e) {
-    console.error(`[analytics] ${fn} threw`, e);
-    return fallback;
-  }
-}
 
 export default async function AnalyticsPage({
   searchParams,
@@ -96,26 +26,8 @@ export default async function AnalyticsPage({
   await requireAdmin();
   const sp = await searchParams;
 
-  // ── Resolve the selected window ───────────────────────────────────────────
-  let activeDays: number | null;
-  let fromDate: Date;
-  let toDate: Date;
-
-  if (sp.from && sp.to && DATE_RE.test(sp.from) && DATE_RE.test(sp.to) && sp.from <= sp.to) {
-    activeDays = null;
-    fromDate = new Date(`${sp.from}T00:00:00.000Z`);
-    toDate = new Date(`${sp.to}T23:59:59.999Z`);
-  } else {
-    activeDays = PRESET_DAYS.includes(Number(sp.range)) ? Number(sp.range) : 7;
-    toDate = new Date();
-    fromDate = new Date(toDate.getTime() - activeDays * DAY_MS);
-  }
-
-  const spanDays = (toDate.getTime() - fromDate.getTime()) / DAY_MS;
-  const bucket = bucketFor(spanDays);
-  const label = rangeLabel(activeDays, sp.from, sp.to);
-  const fromISO = fromDate.toISOString();
-  const toISO = toDate.toISOString();
+  const r = resolveRange(sp);
+  const { activeDays, fromDate, toDate, bucket, label, fromISO, toISO } = r;
 
   // ── Fetch ─────────────────────────────────────────────────────────────────
   let totals: BlogViewTotals = { total: 0, today: 0, last7: 0, last30: 0, unique30: 0 };
@@ -124,17 +36,19 @@ export default async function AnalyticsPage({
   let top: TopPost[] = [];
   let referrers: DimensionCount[] = [];
   let countries: DimensionCount[] = [];
+  let audience: AudienceReport | null = null;
   let notMigrated = false;
 
   if (isSupabaseConfigured()) {
     const admin = createAdminClient();
-    const [totalsRows, seriesRows, rangeRows, topRows, refRows, countryRows] = await Promise.all([
+    const [totalsRows, seriesRows, rangeRows, topRows, refRows, countryRows, report] = await Promise.all([
       safeRpc<BlogViewTotals[]>(admin, "blog_view_totals", {}, []),
       safeRpc<SeriesPoint[]>(admin, "blog_views_series", { p_from: fromISO, p_to: toISO, p_bucket: bucket }, []),
       safeRpc<RangeTotals[]>(admin, "blog_range_totals", { p_from: fromISO, p_to: toISO }, []),
       safeRpc<TopPost[]>(admin, "blog_top_posts_range", { p_from: fromISO, p_to: toISO, lim: 10 }, []),
       safeRpc<DimensionCount[]>(admin, "blog_views_by_referrer_range", { p_from: fromISO, p_to: toISO, lim: 8 }, []),
       safeRpc<DimensionCount[]>(admin, "blog_views_by_country_range", { p_from: fromISO, p_to: toISO, lim: 8 }, []),
+      loadAudience(admin, fromISO, toISO),
     ]);
     totals = totalsRows[0] ?? totals;
     series = seriesRows;
@@ -142,6 +56,7 @@ export default async function AnalyticsPage({
     top = topRows;
     referrers = refRows;
     countries = countryRows;
+    audience = report;
     // A working series function always zero-fills ≥1 bucket; empty ⇒ not migrated.
     notMigrated = series.length === 0;
   } else {
@@ -177,6 +92,7 @@ export default async function AnalyticsPage({
     ];
   }
 
+  const query = activeDays === null ? `from=${sp.from}&to=${sp.to}` : `range=${activeDays}`;
   const stats = [
     { label: "Total views", value: totals.total, hint: "all time" },
     { label: "Today", value: totals.today, hint: "so far" },
@@ -219,7 +135,24 @@ export default async function AnalyticsPage({
 
       {/* Range selector + trend chart */}
       <div className="mt-8">
-        <AnalyticsRangePicker activeDays={activeDays} from={sp.from} to={sp.to} />
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <AnalyticsRangePicker activeDays={activeDays} from={sp.from} to={sp.to} />
+          {audience && (
+            <div className="flex items-center gap-2 text-xs">
+              <span className="text-muted">ดาวน์โหลดช่วงนี้</span>
+              {["xlsx", "csv"].map((format) => (
+                <a
+                  key={format}
+                  href={`/admin/analytics/export?format=${format}&${query}`}
+                  download
+                  className="rounded-lg border border-line/10 px-3 py-1.5 font-mono text-ink transition-colors hover:border-cyan/40 hover:text-cyan"
+                >
+                  .{format}
+                </a>
+              ))}
+            </div>
+          )}
+        </div>
         <div className="mt-4">
           <ViewsChart
             data={series}
@@ -231,7 +164,9 @@ export default async function AnalyticsPage({
         </div>
       </div>
 
-      {/* Top posts + breakdowns (all follow the selected range) */}
+      {audience ? (
+        <AudienceExplorer report={{ ...audience, detail: [] }} query={query} />
+      ) : (
       <div className="mt-8 grid gap-6 lg:grid-cols-5">
         <div className="lg:col-span-3">
           <h2 className="mb-4 font-display text-lg font-bold">Top posts</h2>
@@ -269,40 +204,11 @@ export default async function AnalyticsPage({
         </div>
 
         <div className="space-y-6 lg:col-span-2">
-          <Breakdown title="Top referrers" rows={referrers} />
-          <Breakdown title="Top countries" rows={countries} />
+          <AnalyticsBreakdown title="Top referrers" rows={referrers} />
+          <AnalyticsBreakdown title="Top countries" rows={countries} />
         </div>
       </div>
-    </div>
-  );
-}
-
-function Breakdown({ title, rows }: { title: string; rows: DimensionCount[] }) {
-  const max = Math.max(1, ...rows.map((r) => r.views));
-  return (
-    <div>
-      <h2 className="mb-4 font-display text-lg font-bold">{title}</h2>
-      <div className="glass divide-y divide-line/[0.06]">
-        {rows.length === 0 ? (
-          <p className="p-6 font-mono text-sm text-muted">No data yet.</p>
-        ) : (
-          rows.map((r) => (
-            <div key={r.label} className="relative overflow-hidden p-3.5">
-              <div
-                className="absolute inset-y-0 left-0 bg-cyan/[0.07]"
-                style={{ width: `${(r.views / max) * 100}%` }}
-                aria-hidden
-              />
-              <div className="relative flex items-center justify-between gap-3">
-                <span className="truncate font-mono text-xs text-ink/80">{r.label}</span>
-                <span className="shrink-0 font-mono text-xs text-cyan/90">
-                  {r.views.toLocaleString()}
-                </span>
-              </div>
-            </div>
-          ))
-        )}
-      </div>
+      )}
     </div>
   );
 }

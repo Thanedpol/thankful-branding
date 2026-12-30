@@ -420,7 +420,7 @@ export const WHO_IS: WhoIs = { th: WHO_IS_TH, en: WHO_IS_EN, zh: WHO_IS_ZH };
 
 /** When the /about facts and the legal pages were last reviewed. */
 export const ABOUT_UPDATED = "2026-12-21";
-export const LEGAL_UPDATED = "2026-12-29";
+export const LEGAL_UPDATED = "2026-12-30";
 
 const HOME_PAGE_ID = `${SITE_URL}/#webpage`;
 

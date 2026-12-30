@@ -80,7 +80,8 @@ export default async function BlogIndex({ section }: { section: BlogSection }) {
             {/* Same rail as a post: Donate scrolls away, Latest News stays sticky. */}
             <div className="space-y-6 lg:mt-10">
               <DonateBox list />
-              <LatestNews posts={all.slice(0, 5)} />
+              {/* Data & Marketing lists only its own articles here; /ai shows the newest of both. */}
+              <LatestNews posts={(section === "data" ? list : all).slice(0, 5)} allHref={path} />
             </div>
           </div>
         </div>
