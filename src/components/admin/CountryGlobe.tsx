@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import PlaceSearch from "@/components/admin/PlaceSearch";
 import type { PlaceTally } from "@/lib/audience";
 import { THAI_PROVINCES } from "@/lib/thai-provinces";
 
@@ -11,15 +12,21 @@ import { THAI_PROVINCES } from "@/lib/thai-provinces";
  * every Thai province its own colour. It is painted on a canvas and wrapped round
  * a sphere; the area around Thailand gets a second, sharper canvas so provinces stay crisp up close.
  * Drag turns it, the buttons, a pinch or Ctrl + wheel zoom; a plain wheel scrolls the page.
+ * Picking a place, by search or from the lists, flies there, outlines it and sharpens its map.
  */
 
 type Rings = number[][]; // [outer, ...holes], each a flat lon, lat, lon, lat …
+type Box = [number, number, number, number]; // west, south, east, north
+type Kind = "country" | "province";
 interface Area {
+  kind: Kind;
   code: string;
   name: string;
+  also: string; // other names people may type
   fill: string;
   polygons: Rings[];
-  box: [number, number, number, number]; // west, south, east, north
+  box: Box;
+  main: Box; // the largest piece only: France without its islands overseas
   center: [number, number];
 }
 interface GlobeFile {
@@ -33,21 +40,55 @@ const CLOSE_UP = { west: 88, east: 114, south: -2, north: 28 };
 const HOME: [number, number] = [101, 14];
 const FAR = 3.1;
 const NEAR = 1.42;
+const CLOSEST = 1.25;
 
 const nf = (n: number) => n.toLocaleString("en-US");
 
 // ─── Geography ───────────────────────────────────────────────────────────────
 const regionName = new Intl.DisplayNames(["th"], { type: "region" });
+const englishName = new Intl.DisplayNames(["en"], { type: "region" });
+/** Everyday names the official ones don't contain. */
+const NICKNAMES: Record<string, string> = {
+  AE: "ยูเออี uae",
+  GB: "อังกฤษ uk england",
+  NL: "ฮอลแลนด์ holland",
+  US: "usa",
+};
 
-function area(code: string, name: string, fill: string, raw: Rings[], scale: number): Area {
-  const polygons = raw.map((p) => p.map((r) => r.map((v) => v / scale)));
-  const box: Area["box"] = [180, 90, -180, -90];
+/**
+ * A shape that crosses the 180° line jumps from one edge of the flat map to the
+ * other. It is made whole beyond the edge and repeated on the far side, so Russia
+ * and Fiji have no line across the map. Antarctica goes all the way round and is closed along the pole.
+ */
+function acrossDateLine(rings: Rings): Rings[] {
+  let past = 0; // which way it runs over the edge
+  const whole = rings.map((r) => {
+    const out: number[] = [];
+    let shift = 0;
+    for (let i = 0; i < r.length; i += 2) {
+      out.push(r[i] + shift, r[i + 1]);
+      const next = r[(i + 2) % r.length] - r[i];
+      if (Math.abs(next) > 180) shift -= 360 * Math.sign(next);
+      if (shift) past = Math.sign(shift);
+    }
+    if (!shift) return out;
+    const pole = Math.sign(r[1]) * 90;
+    return [...out, out[0] + shift, out[1], out[0] + shift, pole, out[0], pole];
+  });
+  return past ? [whole, whole.map((r) => r.map((v, i) => (i % 2 ? v : v - 360 * past)))] : [whole];
+}
+
+function area(kind: Kind, code: string, name: string, also: string, fill: string, raw: Rings[], scale: number): Area {
+  const polygons = raw.flatMap((p) => acrossDateLine(p.map((r) => r.map((v) => v / scale))));
+  const box: Box = [180, 90, -180, -90];
+  let main = box;
   let center: [number, number] = [0, 0];
   let biggest = -1;
   for (const [ring] of polygons) {
     let twice = 0;
     let x = 0;
     let y = 0;
+    const own: Box = [180, 90, -180, -90];
     for (let i = 0; i < ring.length; i += 2) {
       const [ax, ay] = [ring[i], ring[i + 1]];
       const [bx, by] = [ring[(i + 2) % ring.length], ring[(i + 3) % ring.length]];
@@ -55,18 +96,29 @@ function area(code: string, name: string, fill: string, raw: Rings[], scale: num
       twice += cross;
       x += (ax + bx) * cross;
       y += (ay + by) * cross;
-      box[0] = Math.min(box[0], ax);
-      box[1] = Math.min(box[1], ay);
-      box[2] = Math.max(box[2], ax);
-      box[3] = Math.max(box[3], ay);
+      for (const b of [own, box]) {
+        b[0] = Math.min(b[0], ax);
+        b[1] = Math.min(b[1], ay);
+        b[2] = Math.max(b[2], ax);
+        b[3] = Math.max(b[3], ay);
+      }
     }
     if (Math.abs(twice) > biggest) {
       biggest = Math.abs(twice);
+      main = own;
       center = twice ? [x / (3 * twice), y / (3 * twice)] : [ring[0], ring[1]];
     }
   }
-  return { code, name, fill, polygons, box, center };
+  return { kind, code, name, also, fill, polygons, box, main, center };
 }
+
+/** How many degrees of the globe the place covers, across its longer side. */
+const spanOf = ({ main: [west, south, east, north], center }: Area) =>
+  Math.max(north - south, (east - west) * Math.cos(THREE.MathUtils.degToRad(center[1])));
+
+/** The camera distance at which the place fills a good part of the view. */
+const distanceFor = (a: Area) =>
+  THREE.MathUtils.clamp(1 + 4.4 * Math.sin(THREE.MathUtils.degToRad(Math.min(spanOf(a), 90) / 2)), CLOSEST, 2.6);
 
 function contains(a: Area, lon: number, lat: number): boolean {
   if (lon < a.box[0] || lon > a.box[2] || lat < a.box[1] || lat > a.box[3]) return false;
@@ -134,6 +186,7 @@ function paint(
 
 // ─── Scene ───────────────────────────────────────────────────────────────────
 interface Scene {
+  mark: (a: Area | null) => void;
   fly: (to: [number, number], distance: number) => void;
   zoom: (factor: number) => void;
   dispose: () => void;
@@ -143,7 +196,7 @@ function createScene(
   host: HTMLElement,
   map: { countries: Area[]; provinces: Area[]; lake: Rings[] },
   views: { countries: Map<string, number>; provinces: Map<string, number> },
-  onHover: (h: { x: number; y: number; area: Area; kind: "country" | "province" } | null) => void
+  onHover: (h: { x: number; y: number; area: Area } | null) => void
 ): Scene {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -171,15 +224,65 @@ function createScene(
 
   const rad = THREE.MathUtils.degToRad;
   const globe = new THREE.Mesh(new THREE.SphereGeometry(1, 128, 96), new THREE.MeshBasicMaterial({ map: world }));
-  const patch = new THREE.Mesh(
-    new THREE.SphereGeometry(
-      1.0012, 32, 48,
-      rad(CLOSE_UP.west + 180), rad(CLOSE_UP.east - CLOSE_UP.west),
-      rad(90 - CLOSE_UP.north), rad(CLOSE_UP.north - CLOSE_UP.south)
-    ),
-    new THREE.MeshBasicMaterial({ map: thai })
-  );
-  scene.add(globe, patch);
+  const patch = (box: typeof CLOSE_UP, map: THREE.Texture, radius: number) =>
+    new THREE.Mesh(
+      new THREE.SphereGeometry(
+        radius, 32, 48,
+        rad(box.west + 180), rad(box.east - box.west),
+        rad(90 - box.north), rad(box.north - box.south)
+      ),
+      new THREE.MeshBasicMaterial({ map })
+    );
+  scene.add(globe, patch(CLOSE_UP, thai, 1.0012));
+
+  // The picked place: a white outline, and a sharper piece of map when it is small.
+  const marked = new THREE.Group();
+  scene.add(marked);
+  const clearMark = () => {
+    for (const o of [...marked.children] as (THREE.Mesh | THREE.LineLoop)[]) {
+      const material = o.material as THREE.MeshBasicMaterial;
+      material.map?.dispose();
+      material.dispose();
+      o.geometry.dispose();
+      marked.remove(o);
+    }
+  };
+  const mark: Scene["mark"] = (a) => {
+    clearMark();
+    if (!a) return;
+    const span = spanOf(a);
+    const [west, south, east, north] = a.main;
+    const room = Math.max(6, span);
+    if (a.kind === "country" && a.code !== "TH" && span < 40) {
+      const wider = room / Math.max(0.2, Math.cos(rad(a.center[1])));
+      const box = {
+        west: Math.max(-180, west - wider),
+        east: Math.min(180, east + wider),
+        south: Math.max(-90, south - room),
+        north: Math.min(90, north + room),
+      };
+      const sharp = paint([2048, 2048], box, map.countries, { color: "rgba(8,18,32,0.85)", width: 2 }, OCEAN);
+      sharp.anisotropy = world.anisotropy;
+      marked.add(patch(box, sharp, 1.0008));
+    }
+    const white = () => new THREE.LineBasicMaterial({ color: 0xffffff });
+    for (const [ring] of a.polygons) {
+      const points: THREE.Vector3[] = [];
+      for (let i = 0; i < ring.length; i += 2) points.push(toPoint([ring[i], ring[i + 1]], 1.002));
+      marked.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(points), white()));
+    }
+    // A tiny island is easy to miss, so a ring goes round it.
+    if (span < 1.5) {
+      const at = toPoint(a.center);
+      const side = new THREE.Vector3(0, 1, 0).cross(at).normalize();
+      const up = at.clone().cross(side);
+      const points = Array.from({ length: 48 }, (_, i) => {
+        const t = (i / 48) * 2 * Math.PI;
+        return at.clone().addScaledVector(side, 0.022 * Math.cos(t)).addScaledVector(up, 0.022 * Math.sin(t)).setLength(1.002);
+      });
+      marked.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(points), white()));
+    }
+  };
 
   // A bar stands on every place with readers; its height is the number of views.
   const bars = (areas: Area[], counts: Map<string, number>, radius: number, tall: number) => {
@@ -207,13 +310,14 @@ function createScene(
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enablePan = false;
   controls.enableDamping = true;
-  controls.minDistance = 1.25;
+  controls.minDistance = CLOSEST;
   controls.maxDistance = 4;
   controls.autoRotate = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   controls.autoRotateSpeed = 0.6;
   renderer.domElement.style.touchAction = "pan-y"; // a vertical swipe still scrolls the page
 
-  let flight: { from: THREE.Vector3; to: THREE.Vector3; start: number } | null = null;
+  type Stop = { lon: number; lat: number; far: number };
+  let flight: { from: Stop; to: Stop; start: number } | null = null;
   const stopTurning = () => {
     controls.autoRotate = false;
     flight = null;
@@ -250,7 +354,7 @@ function createScene(
     const [lon, lat] = toLonLat(hit.point);
     const province = map.provinces.find((a) => contains(a, lon, lat));
     const found = province ?? map.countries.find((a) => contains(a, lon, lat));
-    onHover(found ? { x, y, area: found, kind: province ? "province" : "country" } : null);
+    onHover(found ? { x, y, area: found } : null);
   };
 
   const resize = () => {
@@ -270,8 +374,9 @@ function createScene(
     if (flight) {
       const t = Math.min(1, (now - flight.start) / 900);
       const k = t * t * (3 - 2 * t);
-      const far = THREE.MathUtils.lerp(flight.from.length(), flight.to.length(), k);
-      camera.position.copy(flight.from).normalize().lerp(flight.to.clone().normalize(), k).normalize().multiplyScalar(far);
+      const { from, to } = flight;
+      const at = (key: keyof Stop) => THREE.MathUtils.lerp(from[key], to[key], k);
+      camera.position.copy(toPoint([at("lon"), at("lat")], at("far")));
       if (t === 1) flight = null;
     }
     const distance = camera.position.length();
@@ -289,12 +394,21 @@ function createScene(
   const seen = new IntersectionObserver(([e]) => renderer.setAnimationLoop(e.isIntersecting ? draw : null));
   seen.observe(host);
 
-  const fly: Scene["fly"] = (to, distance) => {
+  // Flying by longitude and latitude goes the short way round and never over a pole,
+  // even to the far side of the globe.
+  const fly: Scene["fly"] = ([lon, lat], distance) => {
     stopTurning();
-    flight = { from: camera.position.clone(), to: toPoint(to, distance), start: performance.now() };
+    const [fromLon, fromLat] = toLonLat(camera.position);
+    const turn = ((((lon - fromLon) % 360) + 540) % 360) - 180;
+    flight = {
+      from: { lon: fromLon, lat: fromLat, far: camera.position.length() },
+      to: { lon: fromLon + turn, lat: THREE.MathUtils.clamp(lat, -85, 85), far: distance },
+      start: performance.now(),
+    };
   };
   return {
     fly,
+    mark,
     zoom: (factor) => {
       const now = camera.position.length();
       fly(toLonLat(camera.position), THREE.MathUtils.clamp(1 + (now - 1) * factor, controls.minDistance, controls.maxDistance));
@@ -306,6 +420,7 @@ function createScene(
       controls.dispose();
       window.removeEventListener("pointerup", onUp);
       host.removeEventListener("wheel", onWheel, { capture: true });
+      clearMark();
       scene.traverse((o) => {
         if (!(o instanceof THREE.Mesh)) return;
         o.geometry.dispose();
@@ -325,35 +440,52 @@ export default function CountryGlobe({ countries, provinces }: { countries: Plac
   const scene = useRef<Scene | null>(null);
   const [areas, setAreas] = useState<{ countries: Area[]; provinces: Area[] } | null>(null);
   const [failed, setFailed] = useState(false);
-  const [hover, setHover] = useState<{ x: number; y: number; name: string; fill: string; text: string } | null>(null);
+  const [hover, setHover] = useState<{ x: number; y: number; area: Area } | null>(null);
+  const [chosen, setChosen] = useState<Area | null>(null);
+
+  const views = useMemo(
+    () => ({
+      countries: new Map(countries.map((c) => [c.code, c.views])),
+      provinces: new Map(provinces.map((p) => [p.code, p.views])),
+    }),
+    [countries, provinces]
+  );
+  const viewsOf = (a: Area) => (a.code && views[a.kind === "province" ? "provinces" : "countries"].get(a.code)) || 0;
+  const viewsText = (a: Area) => {
+    const n = viewsOf(a);
+    if (n) return `${nf(n)} ครั้ง`;
+    // Older views in Thailand carry no province, so an empty province is not proof of no readers.
+    const unknown = a.kind === "province" ? (views.provinces.get("") ?? 0) : 0;
+    return unknown ? `ไม่พบยอดอ่าน (ไม่ทราบจังหวัดอีก ${nf(unknown)} ครั้ง)` : "ไม่มียอดอ่านในช่วงนี้";
+  };
+  const choose = (a: Area) => {
+    setChosen(a);
+    scene.current?.mark(a);
+    scene.current?.fly(a.center, distanceFor(a));
+  };
+  const show = (to: [number, number], distance: number) => {
+    setChosen(null);
+    scene.current?.mark(null);
+    scene.current?.fly(to, distance);
+  };
 
   useEffect(() => {
     let gone = false;
-    const views = {
-      countries: new Map(countries.map((c) => [c.code, c.views])),
-      provinces: new Map(provinces.map((p) => [p.code, p.views])),
-    };
     fetch("/geo/globe.json")
       .then((r) => (r.ok ? (r.json() as Promise<GlobeFile>) : Promise.reject(new Error(String(r.status)))))
       .then((file) => {
         if (gone || !host.current) return;
         const map = {
-          countries: file.countries.map((c) => area(c.c, c.c ? regionName.of(c.c) ?? c.n : c.n, c.f, c.p, 100)),
-          provinces: file.provinces.map((p) => area(p.c, THAI_PROVINCES[p.c], p.f, p.p, 1000)),
+          countries: file.countries.map((c) => {
+            const name = c.c ? (regionName.of(c.c) ?? c.n) : c.n;
+            const also = [c.n, c.c, c.c && englishName.of(c.c), NICKNAMES[c.c]].filter(Boolean).join(" ");
+            return area("country", c.c, name, also, c.f, c.p, 100);
+          }),
+          provinces: file.provinces.map((p) => area("province", p.c, THAI_PROVINCES[p.c], "", p.f, p.p, 1000)),
           lake: file.lake.map((p) => p.map((r) => r.map((v) => v / 1000))),
         };
-        scene.current = createScene(host.current, map, views, (h) => {
-          if (!h) return setHover(null);
-          const n = (h.area.code && views[h.kind === "province" ? "provinces" : "countries"].get(h.area.code)) || 0;
-          // Older views in Thailand carry no province, so an empty province is not proof of no readers.
-          const unknown = h.kind === "province" ? (views.provinces.get("") ?? 0) : 0;
-          const text = n
-            ? `${nf(n)} ครั้ง`
-            : unknown
-              ? `ไม่พบยอดอ่าน (ไม่ทราบจังหวัดอีก ${nf(unknown)} ครั้ง)`
-              : "ไม่มียอดอ่านในช่วงนี้";
-          setHover({ x: h.x, y: h.y, name: h.area.name, fill: h.area.fill, text });
-        });
+        scene.current = createScene(host.current, map, views, setHover);
+        setChosen(null);
         setAreas(map);
       })
       .catch((e) => {
@@ -365,14 +497,23 @@ export default function CountryGlobe({ countries, provinces }: { countries: Plac
       scene.current?.dispose();
       scene.current = null;
     };
-  }, [countries, provinces]);
+  }, [views]);
+
+  const all = useMemo(() => (areas ? [...areas.countries, ...areas.provinces] : []), [areas]);
+  const places = all.map((a) => ({
+    name: a.name,
+    also: a.also,
+    fill: a.fill,
+    note: a.kind === "province" ? "จังหวัด" : "",
+    views: viewsOf(a),
+  }));
 
   if (failed)
     return <p className="py-10 text-sm text-muted">เปิดลูกโลกบนเครื่องนี้ไม่ได้ ดูตัวเลขได้ที่แท็บอันดับประเทศ</p>;
 
   const button =
     "rounded-lg border border-line/10 px-3 py-1.5 text-xs text-muted transition-colors hover:border-cyan/40 hover:text-cyan";
-  const list = (title: string, places: PlaceTally[], from: Area[], distance: number) => (
+  const list = (title: string, places: PlaceTally[], from: Area[]) => (
     <div>
       <h4 className="text-xs text-muted">{title}</h4>
       <ul className="mt-2 max-h-64 overflow-y-auto">
@@ -383,7 +524,7 @@ export default function CountryGlobe({ countries, provinces }: { countries: Plac
               <button
                 type="button"
                 disabled={!a}
-                onClick={() => a && scene.current?.fly(a.center, distance)}
+                onClick={() => a && choose(a)}
                 className="flex w-full items-center gap-2.5 rounded px-1.5 py-1.5 text-left text-sm transition-colors enabled:hover:bg-cyan/10"
               >
                 <span
@@ -421,23 +562,37 @@ export default function CountryGlobe({ countries, provinces }: { countries: Plac
                 style={{ left: hover.x, top: hover.y - 14 }}
               >
                 <span className="flex items-center gap-2 font-semibold">
-                  <span className="h-3 w-3 rounded-sm" style={{ backgroundColor: hover.fill }} aria-hidden />
-                  {hover.name}
+                  <span className="h-3 w-3 rounded-sm" style={{ backgroundColor: hover.area.fill }} aria-hidden />
+                  {hover.area.name}
                 </span>
-                <span className="text-xs text-muted">{hover.text}</span>
+                <span className="text-xs text-muted">{viewsText(hover.area)}</span>
               </div>
             )}
           </div>
-          <div className="mt-3 flex flex-wrap justify-center gap-2">
-            <button type="button" className={button} onClick={() => scene.current?.fly(HOME, FAR)}>ทั้งโลก</button>
-            <button type="button" className={button} onClick={() => scene.current?.fly([101.3, 13.2], NEAR)}>ดูจังหวัดของไทย</button>
+          <p className="mt-2 flex min-h-6 flex-wrap items-center justify-center gap-x-2 text-sm" aria-live="polite">
+            {chosen && (
+              <>
+                <span className="h-3 w-3 rounded-sm" style={{ backgroundColor: chosen.fill }} aria-hidden />
+                <strong>{chosen.name}</strong>
+                <span className="text-muted">{viewsText(chosen)}</span>
+              </>
+            )}
+          </p>
+          <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+            <PlaceSearch
+              places={places}
+              value={chosen?.name ?? ""}
+              onPick={(i) => choose(all[i])}
+            />
+            <button type="button" className={button} onClick={() => show(HOME, FAR)}>ทั้งโลก</button>
+            <button type="button" className={button} onClick={() => show([101.3, 13.2], NEAR)}>ดูจังหวัดของไทย</button>
             <button type="button" className={button} aria-label="ขยาย" onClick={() => scene.current?.zoom(0.65)}>+</button>
             <button type="button" className={button} aria-label="ย่อ" onClick={() => scene.current?.zoom(1.5)}>−</button>
           </div>
         </div>
         <div className="space-y-6">
-          {list("ประเทศที่มีคนอ่าน", countries, areas?.countries ?? [], 2.2)}
-          {provinces.some((p) => p.code) && list("จังหวัดที่มีคนอ่าน", provinces, areas?.provinces ?? [], 1.3)}
+          {list("ประเทศที่มีคนอ่าน", countries, areas?.countries ?? [])}
+          {provinces.some((p) => p.code) && list("จังหวัดที่มีคนอ่าน", provinces, areas?.provinces ?? [])}
         </div>
       </div>
       <p className="mt-4 text-[11px] text-muted">
