@@ -27,4 +27,7 @@ create or replace view public.blog_previews as
   from public.blog_posts
   where status = 'published';
 
+-- Supabase grants every right on a new view; without this line visitors could write through it.
+-- supabase/fix-blog-previews-access.sql is the current version of this view: run it after this file.
+revoke all on public.blog_previews from public, anon, authenticated;
 grant select on public.blog_previews to anon, authenticated;
