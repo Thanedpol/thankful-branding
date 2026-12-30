@@ -37,7 +37,7 @@ export async function GET(request: NextRequest) {
   const format = wanted === "csv" || wanted === "pdf" ? wanted : "xlsx";
   const body =
     format === "csv"
-      ? toCsv(detailRows(report))
+      ? toCsv([...detailRows(report), ...closingRows(report)])
       : format === "pdf"
         ? await buildAudiencePdf(report, from, to)
         : buildXlsx(sheetsOf(report, from, to));
@@ -52,9 +52,17 @@ export async function GET(request: NextRequest) {
 }
 
 const detailRows = (r: AudienceReport): Cell[][] => [
-  ["วันที่", "ช่วงเวลา", "บทความ", "หมวด", "กลุ่มความสนใจ", "ช่องทาง", "เว็บที่มา", "ประเทศ", "ยอดอ่าน"],
-  ...r.detail.map((d) => [d.date, d.time, d.title, d.section, d.group, d.channel, d.source, d.country, d.views]),
+  ["วันที่", "ช่วงเวลา", "บทความ", "หมวด", "กลุ่มความสนใจ", "ช่องทาง", "เว็บที่มา", "ประเทศ", "จังหวัด", "ยอดอ่าน"],
+  ...r.detail.map((d) => [d.date, d.time, d.title, d.section, d.group, d.channel, d.source, d.country, d.province, d.views]),
 ];
+
+const findingRows = (r: AudienceReport): Cell[][] => [
+  ...r.insights.map((t, i): Cell[] => [`ข้อสรุป ${i + 1}`, t]),
+  ...r.actions.map((a, i): Cell[] => [`ควรทำต่อ ${i + 1}`, `${a.title} (${a.why})`]),
+];
+
+/** Under the CSV table, after an empty row: a spreadsheet then still sees the table as ending above it. */
+const closingRows = (r: AudienceReport): Cell[][] => (r.insights.length ? [[], ...findingRows(r)] : []);
 
 /** The byte order mark makes Excel read Thai correctly. */
 function toCsv(rows: Cell[][]): Buffer {
@@ -71,7 +79,8 @@ function sheetsOf(r: AudienceReport, from: string, to: string): Sheet[] {
   const share = (t: Tally) => percent(t.views, r.views);
   const tally = (name: string, head: string, rows: Tally[]): Sheet => ({
     name,
-    widths: [40, 12, 12, 14],
+    widths: [40, 14, 14, 18],
+    filter: true,
     rows: [[head, "ยอดอ่าน", "ผู้อ่าน", "% ของยอดอ่าน"], ...rows.map((t) => [t.label, t.views, t.readers, share(t)])],
   });
   return [
@@ -84,8 +93,7 @@ function sheetsOf(r: AudienceReport, from: string, to: string): Sheet[] {
         ["ยอดอ่าน", r.views],
         ["ผู้อ่าน", r.readers],
         ["ตัดออก", `${r.excluded} ครั้ง จากคนที่เปิด ${HEAVY} บทความขึ้นไปในวันเดียว น่าจะเป็นการตรวจเว็บหรือบอต`],
-        ...r.insights.map((t, i): Cell[] => [`ข้อสรุป ${i + 1}`, t]),
-        ...r.actions.map((a, i): Cell[] => [`ควรทำต่อ ${i + 1}`, `${a.title} (${a.why})`]),
+        ...findingRows(r),
         ["กลุ่มความสนใจคืออะไร", "ประเมินจากหัวข้อบทความที่เปิดอ่าน เว็บไซต์ไม่ได้เก็บอายุ เพศ หรืออาชีพ"],
         ["นับผู้อ่านอย่างไร", "นับไม่ซ้ำภายในวันเดียวกัน คนเดิมที่กลับมาวันอื่นนับใหม่"],
         ["ไม่ทราบที่มาคืออะไร", "พิมพ์ที่อยู่เว็บเอง เปิดจากบุ๊กมาร์ก หรือกดจากแอปที่ไม่ส่งข้อมูลต้นทาง"],
@@ -95,7 +103,8 @@ function sheetsOf(r: AudienceReport, from: string, to: string): Sheet[] {
     },
     {
       name: "กลุ่มความสนใจ",
-      widths: [34, 12, 12, 14, 60, 32, 34],
+      widths: [34, 14, 14, 18, 60, 32, 34],
+      filter: true,
       rows: [
         ["กลุ่ม", "ยอดอ่าน", "ผู้อ่าน", "% ของยอดอ่าน", "บทความที่อ่านมากสุด", "ช่องทางหลัก", "ช่วงที่อ่านมากสุด"],
         ...r.groups.map((g) => [g.label, g.views, g.readers, share(g), g.topPost, g.topChannel, g.bestTime]),
@@ -103,7 +112,8 @@ function sheetsOf(r: AudienceReport, from: string, to: string): Sheet[] {
     },
     {
       name: "บทความ",
-      widths: [70, 12, 12, 18, 34, 32, 60],
+      widths: [70, 14, 14, 18, 34, 32, 60],
+      filter: true,
       rows: [
         ["บทความ", "ยอดอ่าน", "ผู้อ่าน", "หมวด", "กลุ่มความสนใจ", "ช่องทางหลัก", "ลิงก์"],
         ...r.posts.map((p) => [p.label, p.views, p.readers, p.section, p.group, p.topChannel, p.path && SITE_URL + p.path]),
@@ -127,6 +137,6 @@ function sheetsOf(r: AudienceReport, from: string, to: string): Sheet[] {
     tally("ประเทศ", "ประเทศ", r.countries),
     ...(r.provinces.length ? [tally("จังหวัด", "จังหวัด", r.provinces)] : []),
     tally("รายวัน", "วันที่", r.daily),
-    { name: "ข้อมูลละเอียด", widths: [14, 20, 70, 18, 34, 32, 26, 18, 10], rows: detailRows(r) },
+    { name: "ข้อมูลละเอียด", widths: [14, 20, 70, 18, 34, 32, 26, 18, 20, 14], filter: true, rows: detailRows(r) },
   ];
 }

@@ -158,7 +158,7 @@ export interface AudienceReport {
   previous: number | null;
   /** views[day][daypart] */
   heat: number[][];
-  detail: { date: string; time: string; title: string; section: string; group: string; channel: string; source: string; country: string; views: number }[];
+  detail: { date: string; time: string; title: string; section: string; group: string; channel: string; source: string; country: string; province: string; views: number }[];
   insights: string[];
   /** What to do next, each with the number it rests on. */
   actions: { title: string; why: string }[];
@@ -300,6 +300,8 @@ export function buildAudience(
       channel,
       source,
       country,
+      // Readers in Thailand only; views from before provinces were recorded say so.
+      province: r.country === "TH" ? THAI_PROVINCES[r.region ?? ""] ?? "ไม่ทราบ" : "",
     };
     const key = JSON.stringify(visit);
     const seen = detail.get(key);

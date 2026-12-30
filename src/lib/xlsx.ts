@@ -1,6 +1,6 @@
 /**
- * A small .xlsx writer: text and number cells, a bold frozen header row and
- * column widths. An .xlsx file is a zip of XML files; they are stored
+ * A small .xlsx writer: text and number cells, a bold frozen header row, column
+ * widths and filter buttons. An .xlsx file is a zip of XML files; they are stored
  * uncompressed here, which every spreadsheet program reads.
  */
 export type Cell = string | number;
@@ -8,6 +8,8 @@ export interface Sheet {
   name: string; // at most 31 characters, without : \ / ? * [ ]
   widths: number[];
   rows: Cell[][]; // the first row is the header
+  /** Puts a search-and-filter button on every column heading. */
+  filter?: boolean;
 }
 
 const xml = (s: string) =>
@@ -20,7 +22,9 @@ const xml = (s: string) =>
 
 const column = (i: number): string => (i >= 26 ? column(Math.floor(i / 26) - 1) : "") + String.fromCharCode(65 + (i % 26));
 
-function sheetXml({ widths, rows }: Sheet): string {
+const filterRange = (rows: Cell[][]) => `A1:${column(rows[0].length - 1)}${rows.length}`;
+
+function sheetXml({ widths, rows, filter }: Sheet): string {
   const cols = widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("");
   const data = rows
     .map((row, r) => {
@@ -33,7 +37,9 @@ function sheetXml({ widths, rows }: Sheet): string {
       return `<row r="${r + 1}">${cells.join("")}</row>`;
     })
     .join("");
-  return `${HEAD}<worksheet xmlns="${MAIN}"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${cols}</cols><sheetData>${data}</sheetData></worksheet>`;
+  return `${HEAD}<worksheet xmlns="${MAIN}"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${cols}</cols><sheetData>${data}</sheetData>${
+    filter ? `<autoFilter ref="${filterRange(rows)}"/>` : ""
+  }</worksheet>`;
 }
 
 const HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
@@ -41,6 +47,18 @@ const MAIN = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 const REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const PKG = "http://schemas.openxmlformats.org/package/2006";
 const TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml";
+
+/** Excel keeps each sheet's filter range under this hidden name as well. */
+function filterNames(sheets: Sheet[]): string {
+  const names = sheets.flatMap((s, i) =>
+    s.filter
+      ? `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">'${xml(s.name.replace(/'/g, "''"))}'!${filterRange(
+          s.rows
+        ).replace(/([A-Z]+)(\d+)/g, "$$$1$$$2")}</definedName>`
+      : []
+  );
+  return names.length ? `<definedNames>${names.join("")}</definedNames>` : "";
+}
 
 export function buildXlsx(sheets: Sheet[]): Buffer {
   const n = sheets.map((_, i) => i + 1);
@@ -59,7 +77,7 @@ export function buildXlsx(sheets: Sheet[]): Buffer {
       "xl/workbook.xml",
       `${HEAD}<workbook xmlns="${MAIN}" xmlns:r="${REL}"><sheets>${sheets
         .map((s, i) => `<sheet name="${xml(s.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`)
-        .join("")}</sheets></workbook>`,
+        .join("")}</sheets>${filterNames(sheets)}</workbook>`,
     ],
     [
       "xl/_rels/workbook.xml.rels",
