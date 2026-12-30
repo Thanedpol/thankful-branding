@@ -56,6 +56,8 @@ export async function POST(request: Request) {
     const secret = process.env.VIEW_HASH_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || "";
     const visitorHash = createHmac("sha256", secret).update(`${ip}|${ua}|${daySalt}`).digest("hex").slice(0, 32);
     const country = request.headers.get("x-vercel-ip-country") ?? "";
+    // The province is kept for Thailand only, as its two-digit ISO 3166-2 code.
+    const region = country === "TH" ? /^\d{2}$/.exec(request.headers.get("x-vercel-ip-country-region") ?? "")?.[0] : undefined;
 
     // Server-side dedup: same visitor + same post within 30 minutes → don't recount.
     const since = new Date(Date.now() - 30 * 60 * 1000).toISOString();
@@ -70,13 +72,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true, deduped: true });
     }
 
-    const { error } = await admin.from("blog_views").insert({
-      post_id: postId,
-      slug,
-      visitor_hash: visitorHash,
-      referrer,
-      country,
-    });
+    const view: Record<string, string> = { post_id: postId, slug, visitor_hash: visitorHash, referrer, country };
+    let { error } = await admin.from("blog_views").insert(region ? { ...view, region } : view);
+    // PGRST204: supabase/add-view-region.sql has not been run yet. Count the view without it.
+    if (region && error?.code === "PGRST204") ({ error } = await admin.from("blog_views").insert(view));
     if (error) {
       // Most likely the analytics migration hasn't been run yet — don't 500,
       // just no-op so the public site keeps working.

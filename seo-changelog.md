@@ -58,3 +58,4 @@
 | 2026-12-30 | /ai/ucanlaw-ai-thai-legal-consultation | New article on the Ucanlaw AI legal service, with cover, clip, FAQ and sources | Product-name searches, and pages AI engines can cite | Checked on the live page |
 | 2026-12-30 | /data-and-marketing and its articles | "Latest news" rail lists only Data & Marketing articles, and its link goes to that section | Readers and crawlers stay within the subject | Checked on the live pages |
 | 2026-12-30 | /privacy | Says that reading counts also show which subjects interest readers, and that the source can be a named channel | Matches the new audience report in Admin | Checked on the live page |
+| 2026-12-30 | /privacy | Says that the approximate province is recorded for readers in Thailand | Matches the new province view in Admin | Checked on the live page |

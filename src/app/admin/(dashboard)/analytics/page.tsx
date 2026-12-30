@@ -4,10 +4,10 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/lib/demo-data";
 import ViewsChart from "@/components/admin/ViewsChart";
 import AnalyticsRangePicker from "@/components/admin/AnalyticsRangePicker";
-import AudienceExplorer from "@/components/admin/AudienceExplorer";
+import AllLink from "@/components/admin/AllLink";
+import AnalyticsDownload from "@/components/admin/AnalyticsDownload";
 import AnalyticsBreakdown from "@/components/admin/AnalyticsBreakdown";
-import { demoSeries, resolveRange, safeRpc } from "@/lib/analytics-range";
-import { loadAudience, type AudienceReport } from "@/lib/audience";
+import { demoSeries, rangeQuery, resolveRange, safeRpc } from "@/lib/analytics-range";
 import type {
   BlogViewTotals,
   SeriesPoint,
@@ -36,19 +36,17 @@ export default async function AnalyticsPage({
   let top: TopPost[] = [];
   let referrers: DimensionCount[] = [];
   let countries: DimensionCount[] = [];
-  let audience: AudienceReport | null = null;
   let notMigrated = false;
 
   if (isSupabaseConfigured()) {
     const admin = createAdminClient();
-    const [totalsRows, seriesRows, rangeRows, topRows, refRows, countryRows, report] = await Promise.all([
+    const [totalsRows, seriesRows, rangeRows, topRows, refRows, countryRows] = await Promise.all([
       safeRpc<BlogViewTotals[]>(admin, "blog_view_totals", {}, []),
       safeRpc<SeriesPoint[]>(admin, "blog_views_series", { p_from: fromISO, p_to: toISO, p_bucket: bucket }, []),
       safeRpc<RangeTotals[]>(admin, "blog_range_totals", { p_from: fromISO, p_to: toISO }, []),
       safeRpc<TopPost[]>(admin, "blog_top_posts_range", { p_from: fromISO, p_to: toISO, lim: 10 }, []),
       safeRpc<DimensionCount[]>(admin, "blog_views_by_referrer_range", { p_from: fromISO, p_to: toISO, lim: 8 }, []),
       safeRpc<DimensionCount[]>(admin, "blog_views_by_country_range", { p_from: fromISO, p_to: toISO, lim: 8 }, []),
-      loadAudience(admin, fromISO, toISO),
     ]);
     totals = totalsRows[0] ?? totals;
     series = seriesRows;
@@ -56,7 +54,6 @@ export default async function AnalyticsPage({
     top = topRows;
     referrers = refRows;
     countries = countryRows;
-    audience = report;
     // A working series function always zero-fills ≥1 bucket; empty ⇒ not migrated.
     notMigrated = series.length === 0;
   } else {
@@ -92,7 +89,8 @@ export default async function AnalyticsPage({
     ];
   }
 
-  const query = activeDays === null ? `from=${sp.from}&to=${sp.to}` : `range=${activeDays}`;
+  const query = rangeQuery(activeDays, sp);
+  const all = `/admin/analytics/insights?${query}`;
   const stats = [
     { label: "Total views", value: totals.total, hint: "all time" },
     { label: "Today", value: totals.today, hint: "so far" },
@@ -137,21 +135,7 @@ export default async function AnalyticsPage({
       <div className="mt-8">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <AnalyticsRangePicker activeDays={activeDays} from={sp.from} to={sp.to} />
-          {audience && (
-            <div className="flex items-center gap-2 text-xs">
-              <span className="text-muted">ดาวน์โหลดช่วงนี้</span>
-              {["xlsx", "csv"].map((format) => (
-                <a
-                  key={format}
-                  href={`/admin/analytics/export?format=${format}&${query}`}
-                  download
-                  className="rounded-lg border border-line/10 px-3 py-1.5 font-mono text-ink transition-colors hover:border-cyan/40 hover:text-cyan"
-                >
-                  .{format}
-                </a>
-              ))}
-            </div>
-          )}
+          <AnalyticsDownload query={query} />
         </div>
         <div className="mt-4">
           <ViewsChart
@@ -164,12 +148,13 @@ export default async function AnalyticsPage({
         </div>
       </div>
 
-      {audience ? (
-        <AudienceExplorer report={{ ...audience, detail: [] }} query={query} />
-      ) : (
+      {/* Top posts + breakdowns (all follow the selected range) */}
       <div className="mt-8 grid gap-6 lg:grid-cols-5">
         <div className="lg:col-span-3">
-          <h2 className="mb-4 font-display text-lg font-bold">Top posts</h2>
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <h2 className="font-display text-lg font-bold">Top posts</h2>
+            <AllLink href={`${all}#posts`} of="Top posts" />
+          </div>
           <div className="glass divide-y divide-line/[0.06]">
             {top.length === 0 ? (
               <p className="p-6 font-mono text-sm text-muted">No views recorded yet.</p>
@@ -204,11 +189,10 @@ export default async function AnalyticsPage({
         </div>
 
         <div className="space-y-6 lg:col-span-2">
-          <AnalyticsBreakdown title="Top referrers" rows={referrers} />
-          <AnalyticsBreakdown title="Top countries" rows={countries} />
+          <AnalyticsBreakdown title="Top referrers" rows={referrers} allHref={`${all}#referrers`} />
+          <AnalyticsBreakdown title="Top countries" rows={countries} allHref={`${all}#countries`} />
         </div>
       </div>
-      )}
     </div>
   );
 }

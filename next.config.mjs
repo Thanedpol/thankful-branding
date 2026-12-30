@@ -2,6 +2,9 @@
 const nextConfig = {
   // Don't announce the framework in every response header.
   poweredByHeader: false,
+  // The PDF report: pdfkit reads its own data files, and the fonts are opened by path.
+  serverExternalPackages: ["pdfkit"],
+  outputFileTracingIncludes: { "/admin/analytics/export": ["./src/assets/fonts/*.ttf"] },
   experimental: {
     // Admin collection saves post a JSON payload that can exceed the 1 MB
     // default (a medium collection with full session bodies), so give it room.

@@ -1,17 +1,24 @@
+import AllLink from "@/components/admin/AllLink";
 import type { DimensionCount } from "@/lib/types";
 
 /** A labelled bar list (referrers / countries) used on the analytics pages. */
 export default function AnalyticsBreakdown({
   title,
   rows,
+  allHref,
 }: {
   title: string;
   rows: DimensionCount[];
+  /** Adds a button to the full view of this list. */
+  allHref?: string;
 }) {
   const max = Math.max(1, ...rows.map((r) => r.views));
   return (
     <div>
-      <h2 className="mb-4 font-display text-lg font-bold">{title}</h2>
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <h2 className="font-display text-lg font-bold">{title}</h2>
+        {allHref && <AllLink href={allHref} of={title} />}
+      </div>
       <div className="glass divide-y divide-line/[0.06]">
         {rows.length === 0 ? (
           <p className="p-6 font-mono text-sm text-muted">No data yet.</p>

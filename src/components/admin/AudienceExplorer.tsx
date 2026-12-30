@@ -1,8 +1,15 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { DAYPARTS, DAYS, DIRECT, HEAVY, percent, type AudienceReport } from "@/lib/audience";
+
+// three.js is large: load it only when this page is open.
+const CountryGlobe = dynamic(() => import("@/components/admin/CountryGlobe"), {
+  ssr: false,
+  loading: () => <p className="flex h-[30rem] items-center justify-center text-sm text-muted">กำลังโหลดลูกโลก</p>,
+});
 
 const nf = (n: number) => n.toLocaleString("en-US");
 
@@ -44,6 +51,7 @@ export default function AudienceExplorer({ report: r, query }: { report: Audienc
         <div className="space-y-6">
           <PostPanel r={r} query={query} />
           <ChannelPanel r={r} />
+          <CountryPanel r={r} />
         </div>
       </Step>
 
@@ -78,6 +86,7 @@ function PostPanel({ r, query }: { r: AudienceReport; query: string }) {
 
   return (
     <Panel
+      id="posts"
       title="Top posts"
       views={[
         {
@@ -153,6 +162,7 @@ function PostPanel({ r, query }: { r: AudienceReport; query: string }) {
 function ChannelPanel({ r }: { r: AudienceReport }) {
   return (
     <Panel
+      id="referrers"
       title="Top referrers"
       views={[
         {
@@ -199,20 +209,60 @@ function ChannelPanel({ r }: { r: AudienceReport }) {
             </ol>
           ),
         },
+      ]}
+    />
+  );
+}
+
+// ─── Top countries ───────────────────────────────────────────────────────────
+function CountryPanel({ r }: { r: AudienceReport }) {
+  const located = r.provinces.reduce((a, p) => a + p.views, 0);
+  return (
+    <Panel
+      id="countries"
+      title="Top countries"
+      views={[
         {
-          label: "ประเทศ",
+          label: "ลูกโลก",
+          note: "แต่ละประเทศและแต่ละจังหวัดของไทยมีสีของตัวเอง แท่งคือยอดอ่าน ลากเพื่อหมุน ชี้เพื่อดูชื่อ",
+          body: <CountryGlobe countries={r.countries} provinces={r.provinces} />,
+        },
+        {
+          label: "อันดับประเทศ",
           body: (
             <ol>
-              {r.countries.slice(0, 20).map((c) => (
+              {r.countries.map((c) => (
                 <Bar
-                  key={c.label}
-                  share={c.views / r.countries[0].views}
-                  value={nf(c.views)}
+                  key={c.code}
+                  share={c.views / r.views}
+                  value={`${percent(c.views, r.views)}%`}
                   label={c.label}
-                  detail={`ผู้อ่าน ${nf(c.readers)}`}
+                  detail={`${nf(c.views)} ครั้ง · ผู้อ่าน ${nf(c.readers)}`}
                 />
               ))}
             </ol>
+          ),
+        },
+        {
+          label: "อันดับจังหวัด",
+          note: "ประเมินจากเครือข่ายอินเทอร์เน็ต เน็ตมือถือมักแสดงเป็นกรุงเทพฯ แม้อยู่จังหวัดอื่น",
+          body: located ? (
+            <ol>
+              {r.provinces.map((p) => (
+                <Bar
+                  key={p.code}
+                  share={p.views / located}
+                  value={`${percent(p.views, located)}%`}
+                  label={p.label}
+                  detail={`${nf(p.views)} ครั้ง · ผู้อ่าน ${nf(p.readers)}`}
+                />
+              ))}
+            </ol>
+          ) : (
+            <p className="py-6 text-sm leading-relaxed text-muted">
+              ยังไม่มีข้อมูลจังหวัด เว็บจะเริ่มเก็บหลังรันไฟล์ supabase/add-view-region.sql ใน Supabase
+              ยอดอ่านก่อนหน้านั้นบอกได้แค่ประเทศ
+            </p>
           ),
         },
       ]}
@@ -244,11 +294,11 @@ function Fact({ label, value, hint }: { label: string; value: string; hint: stri
   );
 }
 
-function Panel({ title, views }: { title: string; views: { label: string; note?: string; body: ReactNode }[] }) {
+function Panel({ id, title, views }: { id: string; title: string; views: { label: string; note?: string; body: ReactNode }[] }) {
   const [at, setAt] = useState(0);
   const view = views[at];
   return (
-    <div className="glass p-5 md:p-6">
+    <div id={id} className="glass scroll-mt-6 p-5 md:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="font-display text-base font-bold">{title}</h3>
         <div className="flex flex-wrap gap-2" role="group" aria-label={`มุมมองของ ${title}`}>

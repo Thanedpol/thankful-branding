@@ -1,5 +1,6 @@
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { postPath, sectionOf } from "@/lib/blog-sections";
+import { THAI_PROVINCES } from "@/lib/thai-provinces";
 
 /**
  * Who reads the blog, worked out from what they read. The view log holds no age,
@@ -90,6 +91,8 @@ interface ViewRow {
   slug: string;
   referrer: string | null;
   country: string | null;
+  /** ISO 3166-2 code of the province, for Thailand only. */
+  region?: string | null;
   visitor_hash: string | null;
 }
 interface PostRow {
@@ -104,6 +107,10 @@ export interface Tally {
   label: string;
   views: number;
   readers: number;
+}
+/** `code`: ISO country code, or the province number within Thailand. */
+export interface PlaceTally extends Tally {
+  code: string;
 }
 export interface GroupTally extends Tally {
   topPost: string;
@@ -135,7 +142,8 @@ export interface AudienceReport {
   posts: PostTally[];
   channels: Tally[];
   sources: Tally[];
-  countries: Tally[];
+  countries: PlaceTally[];
+  provinces: PlaceTally[];
   daily: Tally[];
   trend: {
     /** First day of each step; a step is a day, or a week in long ranges. */
@@ -234,6 +242,7 @@ export function buildAudience(
   const channels = new Counter();
   const sources = new Counter();
   const countries = new Counter();
+  const provinces = new Counter();
   const daily = new Counter();
   const groupViews = new Counter();
   const postViews = new Counter();
@@ -255,7 +264,8 @@ export function buildAudience(
 
     channels.add(channel, reader);
     sources.add(source, reader);
-    countries.add(country, reader);
+    countries.add(r.country ?? "", reader);
+    if (r.country === "TH" && r.region && THAI_PROVINCES[r.region]) provinces.add(r.region, reader);
     daily.add(at.date, reader);
     groupViews.add(group, reader);
     postViews.add(r.post_id, reader);
@@ -338,7 +348,8 @@ export function buildAudience(
     }),
     channels: channelList,
     sources: sources.list(),
-    countries: countries.list(),
+    countries: countries.list().map((t) => ({ ...t, code: t.label, label: countryName(t.label) })),
+    provinces: provinces.list().map((t) => ({ ...t, code: t.label, label: THAI_PROVINCES[t.label] })),
     daily: daily.list().sort((a, b) => a.label.localeCompare(b.label)),
     trend: {
       steps,
@@ -422,6 +433,8 @@ function actionsOf(r: AudienceReport): AudienceReport["actions"] {
   return out;
 }
 
+const REGION = ", region";
+
 export async function loadAudience(
   admin: ReturnType<typeof createAdminClient>,
   fromISO: string,
@@ -429,6 +442,7 @@ export async function loadAudience(
 ): Promise<AudienceReport | null> {
   const rows: ViewRow[] = [];
   let truncated = false;
+  let columns = `viewed_at, post_id, slug, referrer, country, visitor_hash${REGION}`;
   const postsP = admin.from("blog_posts").select("id, title, slug, tags, view_count");
   const span = Date.parse(toISO) - Date.parse(fromISO);
   const previousP = admin.rpc("blog_range_totals", {
@@ -442,16 +456,22 @@ export async function loadAudience(
     }
     const { data, error } = await admin
       .from("blog_views")
-      .select("viewed_at, post_id, slug, referrer, country, visitor_hash")
+      .select(columns)
       .gte("viewed_at", fromISO)
       .lte("viewed_at", toISO)
       .order("id", { ascending: false })
       .range(at, at + PAGE - 1);
+    if (error?.code === "42703" && columns.endsWith(REGION)) {
+      // supabase/add-view-region.sql has not been run yet: read the log without provinces.
+      columns = columns.slice(0, -REGION.length);
+      at -= PAGE;
+      continue;
+    }
     if (error) {
       console.error("[audience] views failed", error.message);
       return null;
     }
-    rows.push(...((data as ViewRow[]) ?? []));
+    rows.push(...((data as unknown as ViewRow[]) ?? []));
     if (!data || data.length < PAGE) break;
   }
   const { data: posts, error } = await postsP;

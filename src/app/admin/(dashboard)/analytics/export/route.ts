@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 import { requireAdmin } from "@/lib/admin-auth";
 import { resolveRange } from "@/lib/analytics-range";
 import { DAYPARTS, DAYS, HEAVY, loadAudience, percent, type AudienceReport, type Tally } from "@/lib/audience";
+import { buildAudiencePdf } from "@/lib/audience-pdf";
 import { SITE_URL } from "@/lib/seo";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/lib/demo-data";
@@ -9,7 +10,13 @@ import { buildXlsx, type Cell, type Sheet } from "@/lib/xlsx";
 
 export const dynamic = "force-dynamic";
 
-/** Downloads the audience report of the chosen range: ?format=xlsx (default) or csv. */
+const TYPES = {
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  csv: "text/csv; charset=utf-8",
+  pdf: "application/pdf",
+};
+
+/** Downloads the audience report of the chosen range: ?format=xlsx (default), csv or pdf. */
 export async function GET(request: NextRequest) {
   await requireAdmin();
   if (!isSupabaseConfigured()) return new Response("Not available in demo mode", { status: 503 });
@@ -26,15 +33,19 @@ export async function GET(request: NextRequest) {
   const day = (d: Date) => new Date(d.getTime() + (r.activeDays === null ? 0 : 7 * 3_600_000)).toISOString().slice(0, 10);
   const from = day(r.fromDate);
   const to = day(r.toDate);
-  const csv = q.get("format") === "csv";
-  const body = csv ? toCsv(detailRows(report)) : buildXlsx(sheetsOf(report, from, to));
+  const wanted = q.get("format");
+  const format = wanted === "csv" || wanted === "pdf" ? wanted : "xlsx";
+  const body =
+    format === "csv"
+      ? toCsv(detailRows(report))
+      : format === "pdf"
+        ? await buildAudiencePdf(report, from, to)
+        : buildXlsx(sheetsOf(report, from, to));
 
   return new Response(new Uint8Array(body), {
     headers: {
-      "Content-Type": csv
-        ? "text/csv; charset=utf-8"
-        : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      "Content-Disposition": `attachment; filename="thankful-audience_${from}_${to}.${csv ? "csv" : "xlsx"}"`,
+      "Content-Type": TYPES[format],
+      "Content-Disposition": `attachment; filename="thankful-audience_${from}_${to}.${format}"`,
       "Cache-Control": "no-store",
     },
   });
@@ -114,6 +125,7 @@ function sheetsOf(r: AudienceReport, from: string, to: string): Sheet[] {
       ],
     },
     tally("ประเทศ", "ประเทศ", r.countries),
+    ...(r.provinces.length ? [tally("จังหวัด", "จังหวัด", r.provinces)] : []),
     tally("รายวัน", "วันที่", r.daily),
     { name: "ข้อมูลละเอียด", widths: [14, 20, 70, 18, 34, 32, 26, 18, 10], rows: detailRows(r) },
   ];

@@ -24,6 +24,10 @@ export function rangeLabel(days: number | null, from?: string, to?: string): str
   return "last 12 months";
 }
 
+/** The chosen range as a query string, to carry it to another analytics page. */
+export const rangeQuery = (days: number | null, sp: { from?: string; to?: string }) =>
+  days === null ? `from=${sp.from}&to=${sp.to}` : `range=${days}`;
+
 export interface ResolvedRange {
   activeDays: number | null;
   fromDate: Date;
