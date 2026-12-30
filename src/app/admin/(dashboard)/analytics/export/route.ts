@@ -1,7 +1,10 @@
 import type { NextRequest } from "next/server";
 import { requireAdmin } from "@/lib/admin-auth";
-import { resolveRange } from "@/lib/analytics-range";
-import { DAYS, HEAVY, HOURS, loadAudience, percent, type AudienceReport, type Tally } from "@/lib/audience";
+import { rangeDays, resolveRange } from "@/lib/analytics-range";
+import { DAYS, duration, HEAVY, HOURS, loadAudience, percent, type AudienceReport, type Tally } from "@/lib/audience";
+import { FINISHED } from "@/lib/reading";
+import { loadSearch } from "@/lib/search-console";
+import type { SearchReport } from "@/lib/search-insight";
 import { buildAudiencePdf } from "@/lib/audience-pdf";
 import { SITE_URL } from "@/lib/seo";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -27,20 +30,21 @@ export async function GET(request: NextRequest) {
     from: q.get("from") ?? undefined,
     to: q.get("to") ?? undefined,
   });
-  const report = await loadAudience(createAdminClient(), r.fromISO, r.toISO);
-  if (!report) return new Response("อ่านข้อมูลไม่สำเร็จ ลองใหม่อีกครั้ง", { status: 502 });
-
-  const day = (d: Date) => new Date(d.getTime() + (r.activeDays === null ? 0 : 7 * 3_600_000)).toISOString().slice(0, 10);
-  const from = day(r.fromDate);
-  const to = day(r.toDate);
+  const { from, to } = rangeDays(r);
   const wanted = q.get("format");
   const format = wanted === "csv" || wanted === "pdf" ? wanted : "xlsx";
+  const [report, search] = await Promise.all([
+    loadAudience(createAdminClient(), r.fromISO, r.toISO),
+    format === "csv" ? ({ status: "off" } as const) : loadSearch(from, to), // a .csv has no place for it
+  ]);
+  if (!report) return new Response("อ่านข้อมูลไม่สำเร็จ ลองใหม่อีกครั้ง", { status: 502 });
+
   const body =
     format === "csv"
       ? toCsv([...detailRows(report), ...closingRows(report)])
       : format === "pdf"
-        ? await buildAudiencePdf(report, from, to)
-        : buildXlsx(sheetsOf(report, from, to));
+        ? await buildAudiencePdf(report, search, from, to)
+        : buildXlsx(sheetsOf(report, search, from, to));
 
   return new Response(new Uint8Array(body), {
     headers: {
@@ -52,8 +56,8 @@ export async function GET(request: NextRequest) {
 }
 
 const detailRows = (r: AudienceReport): Cell[][] => [
-  ["วันที่", "เวลา (น.)", "บทความ", "หมวด", "กลุ่มความสนใจ", "ช่องทาง", "เว็บที่มา", "ประเทศ", "จังหวัด", "ยอดอ่าน"],
-  ...r.detail.map((d) => [d.date, d.time, d.title, d.section, d.group, d.channel, d.source, d.country, d.province, d.views]),
+  ["วันที่", "เวลา (น.)", "บทความ", "หมวด", "กลุ่มความสนใจ", "ช่องทาง", "เว็บที่มา", "ประเทศ", "จังหวัด", "อุปกรณ์", "ยอดอ่าน"],
+  ...r.detail.map((d) => [d.date, d.time, d.title, d.section, d.group, d.channel, d.source, d.country, d.province, d.device, d.views]),
 ];
 
 const sum = (n: number[]) => n.reduce((a, b) => a + b, 0);
@@ -77,7 +81,47 @@ function toCsv(rows: Cell[][]): Buffer {
   return Buffer.from("\uFEFF" + rows.map((r) => r.map(cell).join(",")).join("\r\n") + "\r\n", "utf8");
 }
 
-function sheetsOf(r: AudienceReport, from: string, to: string): Sheet[] {
+function readingSheets({ reading: d }: AudienceReport): Sheet[] {
+  if (!d?.visits) return [];
+  return [
+    {
+      name: "การอ่าน",
+      widths: [70, 16, 16, 20, 20, 34],
+      filter: true,
+      rows: [
+        ["บทความ", "ครั้งที่วัดได้", "อ่านจนจบ %", "เวลาอ่านค่ากลาง", "เป็นวินาที", "กดต่อมากที่สุด"],
+        ...d.posts.map((p) => [p.label, p.visits, p.finished, duration(p.seconds), p.seconds, p.next]),
+      ],
+    },
+    {
+      name: "อ่านถึงไหนและไปไหนต่อ",
+      widths: [28, 40, 14, 20],
+      rows: [
+        ["เรื่อง", "รายการ", "ครั้ง", "% ของที่วัดได้"],
+        ...d.depth.map((p): Cell[] => ["อ่านถึงไหน", p.percent === FINISHED ? "อ่านจนจบ" : `ถึง ${p.percent}%`, p.visits, percent(p.visits, d.visits)]),
+        ...d.targets.map((t): Cell[] => ["ไปไหนต่อ", t.label, t.visits, percent(t.visits, d.visits)]),
+        ...d.devices.map((x): Cell[] => ["อุปกรณ์", x.label, x.visits, percent(x.visits, d.visits)]),
+      ],
+    },
+  ];
+}
+
+function searchSheet(s: SearchReport): Sheet[] {
+  if (s.status !== "ok" || !s.queries.length) return [];
+  return [
+    {
+      name: "คำค้นจาก Google",
+      widths: [60, 12, 16, 14, 16],
+      filter: true,
+      rows: [
+        ["คำค้น", "คลิก", "ครั้งที่แสดง", "กดเข้า %", "อันดับเฉลี่ย"],
+        ...s.queries.map((q) => [q.label, q.clicks, q.impressions, percent(q.clicks, q.impressions), q.position]),
+      ],
+    },
+  ];
+}
+
+function sheetsOf(r: AudienceReport, search: SearchReport, from: string, to: string): Sheet[] {
   const share = (t: Tally) => percent(t.views, r.views);
   const tally = (name: string, head: string, rows: Tally[]): Sheet => ({
     name,
@@ -121,6 +165,8 @@ function sheetsOf(r: AudienceReport, from: string, to: string): Sheet[] {
         ...r.posts.map((p) => [p.label, p.views, p.readers, p.section, p.group, p.topChannel, p.path && SITE_URL + p.path]),
       ],
     },
+    ...readingSheets(r),
+    ...searchSheet(search),
     tally("ช่องทาง", "ช่องทาง", r.channels),
     {
       name: "ช่องทางกับกลุ่ม",
@@ -144,6 +190,6 @@ function sheetsOf(r: AudienceReport, from: string, to: string): Sheet[] {
     tally("ประเทศ", "ประเทศ", r.countries),
     ...(r.provinces.length ? [tally("จังหวัด", "จังหวัด", r.provinces)] : []),
     tally("รายวัน", "วันที่", r.daily),
-    { name: "ข้อมูลละเอียด", widths: [14, 20, 70, 18, 34, 32, 26, 18, 20, 14], filter: true, rows: detailRows(r) },
+    { name: "ข้อมูลละเอียด", widths: [14, 20, 70, 18, 34, 32, 26, 18, 20, 16, 14], filter: true, rows: detailRows(r) },
   ];
 }

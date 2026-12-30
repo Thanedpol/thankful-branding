@@ -28,6 +28,14 @@ export function rangeLabel(days: number | null, from?: string, to?: string): str
 export const rangeQuery = (days: number | null, sp: { from?: string; to?: string }) =>
   days === null ? `from=${sp.from}&to=${sp.to}` : `range=${days}`;
 
+/** The range as two dates, for file names and for Google. */
+export function rangeDays(r: ResolvedRange): { from: string; to: string } {
+  // Presets run up to this moment, so they are read in Thai time; a custom range is already whole days.
+  const shift = r.activeDays === null ? 0 : 7 * 3_600_000;
+  const day = (d: Date) => new Date(d.getTime() + shift).toISOString().slice(0, 10);
+  return { from: day(r.fromDate), to: day(r.toDate) };
+}
+
 export interface ResolvedRange {
   activeDays: number | null;
   fromDate: Date;

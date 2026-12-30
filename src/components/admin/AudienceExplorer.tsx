@@ -3,7 +3,10 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import { DAYPARTS, DAYS, DIRECT, HEAVY, percent, type AudienceReport } from "@/lib/audience";
+import ShareLink from "@/components/admin/ShareLink";
+import { DAYPARTS, DAYS, DIRECT, duration, HEAVY, percent, type AudienceReport, type Reading } from "@/lib/audience";
+import { FINISHED } from "@/lib/reading";
+import { nearMisses, type SearchReport } from "@/lib/search-insight";
 
 // three.js is large: load it only when this page is open.
 const CountryGlobe = dynamic(() => import("@/components/admin/CountryGlobe"), {
@@ -18,7 +21,19 @@ const nf = (n: number) => n.toLocaleString("en-US");
  * say, and what to do next. Every chart uses one hue and prints its numbers, so
  * nothing depends on telling colours apart or on hovering.
  */
-export default function AudienceExplorer({ report: r, query }: { report: AudienceReport; query: string }) {
+export default function AudienceExplorer({
+  report: r,
+  search,
+  articles,
+  site,
+  query,
+}: {
+  report: AudienceReport;
+  search: SearchReport;
+  articles: { title: string; path: string }[];
+  site: string;
+  query: string;
+}) {
   if (!r.views)
     return (
       <p className="glass mt-8 p-6 text-sm text-muted">
@@ -50,7 +65,9 @@ export default function AudienceExplorer({ report: r, query }: { report: Audienc
       <Step n={2} title="ดูข้อมูลจากหลายมุม">
         <div className="space-y-6">
           <PostPanel r={r} query={query} />
-          <ChannelPanel r={r} />
+          <ReadingPanel r={r} query={query} />
+          <SearchPanel search={search} site={site} />
+          <ChannelPanel r={r} share={<ShareLink articles={articles} site={site} />} />
           <CountryPanel r={r} />
         </div>
       </Step>
@@ -158,8 +175,197 @@ function PostPanel({ r, query }: { r: AudienceReport; query: string }) {
   );
 }
 
+// ─── Reading ─────────────────────────────────────────────────────────────────
+const readingLine = (x: Reading) => `วัดได้ ${nf(x.visits)} ครั้ง · เวลาอ่านค่ากลาง ${duration(x.seconds)}`;
+
+function ReadingPanel({ r, query }: { r: AudienceReport; query: string }) {
+  const [all, setAll] = useState(false);
+  const d = r.reading;
+  if (!d?.visits)
+    return (
+      <Notice id="reading" title="การอ่าน">
+        {d
+          ? "ช่วงนี้ยังไม่มีข้อมูล เว็บเพิ่งเริ่มวัด จะเห็นตัวเลขเมื่อมีคนเปิดอ่านบทความ"
+          : "ยังไม่เริ่มวัด ให้รันไฟล์ supabase/add-reading-analytics.sql ใน Supabase › SQL Editor แล้วรีเฟรชหน้านี้"}
+      </Notice>
+    );
+  const few = d.visits < 30 ? ` ตอนนี้วัดได้ ${nf(d.visits)} ครั้ง ยังน้อย ใช้ดูแนวโน้มก่อน` : "";
+  return (
+    <Panel
+      id="reading"
+      title="การอ่าน"
+      views={[
+        {
+          label: "อ่านจบไหม",
+          note: `ในการเปิดอ่าน 100 ครั้ง มีกี่ครั้งที่เลื่อนไปถึงแต่ละจุดของเนื้อหา เวลาอ่านค่ากลาง ${duration(d.seconds)}${few}`,
+          body: (
+            <ol>
+              {d.depth.map((p) => (
+                <Bar
+                  key={p.percent}
+                  share={p.visits / d.visits}
+                  value={`${percent(p.visits, d.visits)}%`}
+                  label={p.percent === FINISHED ? "อ่านจนจบ" : `ถึง ${p.percent}% ของเนื้อหา`}
+                  detail={`${nf(p.visits)} จาก ${nf(d.visits)} ครั้ง`}
+                />
+              ))}
+            </ol>
+          ),
+        },
+        {
+          label: "รายบทความ",
+          note: "แถบคือสัดส่วนที่อ่านจนจบ เรียงตามจำนวนครั้งที่เปิด",
+          body: (
+            <>
+              <ol>
+                {(all ? d.posts : d.posts.slice(0, 10)).map((p, i) => (
+                  <Bar
+                    key={p.slug || i}
+                    share={p.finished / 100}
+                    value={`จบ ${p.finished}%`}
+                    label={
+                      p.slug ? (
+                        <Link href={`/admin/analytics/${encodeURIComponent(p.slug)}?${query}`} className="hover:text-cyan">
+                          {p.label}
+                        </Link>
+                      ) : (
+                        p.label
+                      )
+                    }
+                    detail={`${readingLine(p)}${p.next ? ` · กดต่อมากสุด ${p.next}` : ""}`}
+                  />
+                ))}
+              </ol>
+              {d.posts.length > 10 && (
+                <button
+                  type="button"
+                  onClick={() => setAll(!all)}
+                  className="mt-3 rounded-lg border border-line/10 px-3 py-1.5 text-xs text-muted transition-colors hover:border-cyan/40 hover:text-cyan"
+                >
+                  {all ? "แสดง 10 เรื่องแรก" : `แสดงทั้งหมด ${d.posts.length} บทความ`}
+                </button>
+              )}
+            </>
+          ),
+        },
+        {
+          label: "อ่านแล้วไปไหนต่อ",
+          note: `${percent(d.continued, d.visits)}% ของการเปิดอ่านมีการกดไปต่อ หนึ่งครั้งกดได้หลายที่ ตัวเลขรวมกันจึงเกิน 100% ได้`,
+          body: d.targets.length ? (
+            <ol>
+              {d.targets.map((t) => (
+                <Bar
+                  key={t.label}
+                  share={t.visits / d.visits}
+                  value={`${percent(t.visits, d.visits)}%`}
+                  label={t.label}
+                  detail={`${nf(t.visits)} ครั้ง`}
+                />
+              ))}
+            </ol>
+          ) : (
+            <p className="py-6 text-sm text-muted">ยังไม่มีใครกดไปต่อในช่วงนี้</p>
+          ),
+        },
+        {
+          label: "มือถือหรือคอม",
+          note: "iPad บางรุ่นแจ้งตัวเองว่าเป็นคอมพิวเตอร์ ตัวเลขแท็บเล็ตจึงอาจต่ำกว่าจริง",
+          body: (
+            <ol>
+              {d.devices.map((x) => (
+                <Bar
+                  key={x.label}
+                  share={x.visits / d.visits}
+                  value={`${percent(x.visits, d.visits)}%`}
+                  label={x.label}
+                  detail={`${readingLine(x)} · อ่านจนจบ ${x.finished}%`}
+                />
+              ))}
+            </ol>
+          ),
+        },
+      ]}
+    />
+  );
+}
+
+// ─── Google searches ─────────────────────────────────────────────────────────
+const SEARCH_PROBLEM = {
+  key: "ลงชื่อเข้าใช้ Google ไม่สำเร็จ ตรวจว่า GSC_SERVICE_ACCOUNT ใน Vercel มีเนื้อหาไฟล์ JSON ครบทั้งไฟล์",
+  access: "Google ยังไม่ให้สิทธิ์ดูเว็บนี้ เพิ่มอีเมลของ Service Account เป็นผู้ใช้ใน Search Console แล้วลองใหม่",
+  google: "Google ไม่ตอบกลับ ลองโหลดหน้านี้ใหม่อีกครั้ง",
+};
+
+function SearchPanel({ search: s, site }: { search: SearchReport; site: string }) {
+  if (s.status !== "ok")
+    return (
+      <Notice id="search" title="คำค้นจาก Google">
+        {s.status === "error" ? (
+          SEARCH_PROBLEM[s.reason]
+        ) : (
+          <>
+            ยังไม่ได้เชื่อม Google Search Console ระหว่างนี้เปิดดูคำค้นได้ที่{" "}
+            <a
+              href={`https://search.google.com/search-console/performance/search-analytics?resource_id=${encodeURIComponent(`${site}/`)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-cyan underline"
+            >
+              Search Console
+            </a>
+          </>
+        )}
+      </Notice>
+    );
+  const near = nearMisses(s.queries);
+  const line = (x: { clicks: number; impressions: number; position: number }) =>
+    `แสดง ${nf(x.impressions)} ครั้ง · กดเข้า ${percent(x.clicks, x.impressions)}% · อันดับเฉลี่ย ${x.position}`;
+  const list = (rows: typeof s.queries) =>
+    rows.length ? (
+      <ol>
+        {rows.slice(0, 20).map((q) => (
+          <Bar
+            key={q.label}
+            share={q.impressions / Math.max(...rows.map((x) => x.impressions))}
+            value={`${nf(q.clicks)} คลิก`}
+            label={q.label}
+            detail={line(q)}
+          />
+        ))}
+      </ol>
+    ) : (
+      <p className="py-6 text-sm text-muted">ช่วงนี้ Google ยังไม่มีข้อมูลให้แสดง</p>
+    );
+  const pageName = (url: string) => {
+    try {
+      return decodeURIComponent(url.replace(site, "")) || "/";
+    } catch {
+      return url;
+    }
+  };
+  return (
+    <Panel
+      id="search"
+      title="คำค้นจาก Google"
+      views={[
+        {
+          label: "คำค้น",
+          note: `รวม ${nf(s.clicks)} คลิก จากการแสดงผล ${nf(s.impressions)} ครั้ง ข้อมูลของ Google ช้ากว่าจริง 2-3 วัน และไม่บอกคำที่มีคนค้นน้อยมาก แถบคือจำนวนครั้งที่แสดง`,
+          body: list(s.queries),
+        },
+        {
+          label: "โอกาสขยับอันดับ",
+          note: "คำที่ Google แสดงเว็บเราบ่อย แต่ยังไม่อยู่ 3 อันดับแรก ลองปรับชื่อเรื่องหรือตอบคำถามให้ครบขึ้น",
+          body: list(near),
+        },
+        { label: "หน้าที่คนเจอ", body: list(s.pages.map((p) => ({ ...p, label: pageName(p.label) }))) },
+      ]}
+    />
+  );
+}
+
 // ─── Top referrers ───────────────────────────────────────────────────────────
-function ChannelPanel({ r }: { r: AudienceReport }) {
+function ChannelPanel({ r, share }: { r: AudienceReport; share: ReactNode }) {
   return (
     <Panel
       id="referrers"
@@ -197,6 +403,11 @@ function ChannelPanel({ r }: { r: AudienceReport }) {
           label: "แนวโน้ม",
           note: `ยอดอ่าน${r.trend.weekly ? "รายสัปดาห์" : "รายวัน"}ของแต่ละช่องทาง ทุกกราฟใช้สเกลเดียวกัน`,
           body: <Trends steps={r.trend.steps} weekly={r.trend.weekly} lines={r.trend.channels} />,
+        },
+        {
+          label: "สร้างลิงก์แชร์",
+          note: "เลือกบทความแล้วคัดลอกลิงก์ของช่องทางที่จะโพสต์ รายงานจะบอกได้ว่าคนมาจากช่องทางนั้น",
+          body: share,
         },
         {
           label: "เว็บที่มา",
@@ -281,6 +492,15 @@ function Step({ n, title, note, children }: { n: number; title: string; note?: s
       {note && <p className="mt-1 text-xs text-muted">{note}</p>}
       <div className="mt-4">{children}</div>
     </section>
+  );
+}
+
+function Notice({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+  return (
+    <div id={id} className="glass scroll-mt-6 p-5 md:p-6">
+      <h3 className="font-display text-base font-bold">{title}</h3>
+      <p className="mt-3 text-sm leading-relaxed text-muted">{children}</p>
+    </div>
   );
 }
 

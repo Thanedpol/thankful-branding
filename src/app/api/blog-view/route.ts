@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createHmac } from "crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/lib/demo-data";
+import { appOf, deviceOf, isAutomated } from "@/lib/reading";
 
 /**
  * Records one blog view. Called as a fire-and-forget beacon from
@@ -16,17 +17,18 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, demo: true });
   }
 
-  // Search crawlers and automated browsers run the page's script too; they aren't readers.
-  if (/bot\b|crawl|spider|headless|lighthouse|preview/i.test(request.headers.get("user-agent") ?? "")) {
+  if (isAutomated(request.headers.get("user-agent") ?? "")) {
     return NextResponse.json({ ok: true, skipped: "automated" });
   }
 
   let slug = "";
   let referrer = "";
+  let key = "";
   try {
-    const payload = (await request.json()) as { slug?: unknown; referrer?: unknown };
+    const payload = (await request.json()) as { slug?: unknown; referrer?: unknown; key?: unknown };
     slug = String(payload.slug ?? "").trim();
     referrer = String(payload.referrer ?? "").trim().slice(0, 255);
+    key = /^[0-9a-f-]{36}$/i.exec(String(payload.key ?? ""))?.[0] ?? "";
   } catch {
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
   }
@@ -72,10 +74,19 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true, deduped: true });
     }
 
-    const view: Record<string, string> = { post_id: postId, slug, visitor_hash: visitorHash, referrer, country };
-    let { error } = await admin.from("blog_views").insert(region ? { ...view, region } : view);
-    // PGRST204: supabase/add-view-region.sql has not been run yet. Count the view without it.
-    if (region && error?.code === "PGRST204") ({ error } = await admin.from("blog_views").insert(view));
+    const view: Record<string, string> = {
+      post_id: postId,
+      slug,
+      visitor_hash: visitorHash,
+      referrer: referrer || appOf(ua),
+      country,
+      ...(region && { region }),
+    };
+    let { error } = await admin
+      .from("blog_views")
+      .insert({ ...view, device: deviceOf(ua), ...(key && { view_key: key }) } as Record<string, string>);
+    // PGRST204: supabase/add-reading-analytics.sql has not been run yet. Count the view without it.
+    if (error?.code === "PGRST204") ({ error } = await admin.from("blog_views").insert(view));
     if (error) {
       // Most likely the analytics migration hasn't been run yet — don't 500,
       // just no-op so the public site keeps working.

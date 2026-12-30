@@ -1,6 +1,8 @@
 import path from "path";
 import PDFDocument from "pdfkit";
-import { DAYS, HEAVY, HOURS, percent, type AudienceReport, type Tally } from "@/lib/audience";
+import { DAYS, duration, HEAVY, HOURS, percent, type AudienceReport, type Tally } from "@/lib/audience";
+import { FINISHED } from "@/lib/reading";
+import type { SearchReport } from "@/lib/search-insight";
 
 /**
  * The audience report as an A4 PDF, for reading or sending on. The fonts are
@@ -20,7 +22,7 @@ const words = new Intl.Segmenter("th", { granularity: "word" });
 /** Tone mark + sara am must be written nikhahit, tone, sara aa for the marks to stack. */
 const shape = (s: string) => s.replace(/([\u0E48-\u0E4B])\u0E33/g, "\u0E4D$1\u0E32");
 
-export function buildAudiencePdf(r: AudienceReport, from: string, to: string): Promise<Buffer> {
+export function buildAudiencePdf(r: AudienceReport, search: SearchReport, from: string, to: string): Promise<Buffer> {
   const doc = new PDFDocument({
     size: "A4",
     margin: MARGIN,
@@ -83,8 +85,7 @@ export function buildAudiencePdf(r: AudienceReport, from: string, to: string): P
       y += 4;
     }
   };
-  const bars = (rows: Tally[], whole: number) => {
-    const most = Math.max(1, ...rows.map((t) => t.views));
+  const bars = (rows: Pick<Tally, "label" | "views">[], whole: number, most = Math.max(1, ...rows.map((t) => t.views))) => {
     for (const t of rows) {
       style("text", 10);
       const lines = wrap(t.label, width - 90);
@@ -158,6 +159,26 @@ export function buildAudiencePdf(r: AudienceReport, from: string, to: string): P
     bars(r.groups, r.views);
     heading("Top posts", r.posts.length > 15 ? `15 อันดับแรกจาก ${r.posts.length} บทความ` : undefined);
     bars(r.posts.slice(0, 15), r.views);
+    const d = r.reading;
+    if (d?.visits) {
+      const of = (rows: { label: string; visits: number }[]) => rows.map((x) => ({ label: x.label, views: x.visits }));
+      heading("อ่านจบไหม", `วัดได้ ${nf(d.visits)} ครั้ง เวลาอ่านค่ากลาง ${duration(d.seconds)}`);
+      bars(
+        d.depth.map((p) => ({ label: p.percent === FINISHED ? "อ่านจนจบ" : `ถึง ${p.percent}% ของเนื้อหา`, views: p.visits })),
+        d.visits,
+        d.visits
+      );
+      if (d.targets.length) {
+        heading("อ่านแล้วไปไหนต่อ", `${percent(d.continued, d.visits)}% ของการเปิดอ่านมีการกดไปต่อ`);
+        bars(of(d.targets), d.visits, d.visits);
+      }
+      heading("มือถือหรือคอม");
+      bars(of(d.devices), d.visits, d.visits);
+    }
+    if (search.status === "ok" && search.queries.length) {
+      heading("คำค้นจาก Google", `รวม ${nf(search.clicks)} คลิก จากการแสดงผล ${nf(search.impressions)} ครั้ง ตัวเลขด้านล่างคือครั้งที่แสดง`);
+      bars(search.queries.slice(0, 15).map((q) => ({ label: q.label, views: q.impressions })), Math.max(1, search.impressions));
+    }
     heading("Top referrers");
     bars(r.channels, r.views);
     heading("Top countries");

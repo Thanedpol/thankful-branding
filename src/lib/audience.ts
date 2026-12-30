@@ -1,5 +1,6 @@
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { postPath, sectionOf } from "@/lib/blog-sections";
+import { DEVICES, FINISHED, TARGETS, type Device, type Target } from "@/lib/reading";
 import { THAI_PROVINCES } from "@/lib/thai-provinces";
 
 /**
@@ -43,7 +44,7 @@ export function groupOf(tags: string[] | null | undefined): GroupKey {
 // ─── Channels ────────────────────────────────────────────────────────────────
 const CHANNELS: [string, RegExp][] = [
   ["AI แชต (ChatGPT, Perplexity ฯลฯ)", /chatgpt|openai|perplexity|claude\.ai|gemini\.google|copilot/],
-  ["อีเมล", /^mail\.|outlook\./],
+  ["อีเมล", /^mail\.|outlook\.|^email$/],
   ["Facebook", /facebook|^fb(\.|$)/],
   ["Instagram", /instagram|^ig$/],
   ["TikTok", /tiktok/],
@@ -91,6 +92,7 @@ function countryName(code: string | null) {
 
 // ─── The report ──────────────────────────────────────────────────────────────
 interface ViewRow {
+  id: number;
   viewed_at: string;
   post_id: string;
   slug: string;
@@ -99,6 +101,14 @@ interface ViewRow {
   /** ISO 3166-2 code of the province, for Thailand only. */
   region?: string | null;
   visitor_hash: string | null;
+  /** Empty for views from before reading was measured. */
+  device?: Device | null;
+  read_percent?: number | null;
+  read_seconds?: number | null;
+}
+interface ClickRow {
+  view_id: number;
+  target: Target;
 }
 interface PostRow {
   id: string;
@@ -135,7 +145,36 @@ export interface PostTally extends Tally {
   group: string;
   topChannel: string;
 }
+/** How a set of measured visits was read. */
+export interface Reading {
+  label: string;
+  visits: number;
+  /** Percent of the visits that reached the end. */
+  finished: number;
+  /** Middle value: half stayed longer, half shorter. */
+  seconds: number;
+}
+export interface PostReading extends Reading {
+  slug: string;
+  /** Where most visits went next; empty when nobody pressed anything. */
+  next: string;
+}
+export interface ReadingReport {
+  visits: number;
+  finished: number;
+  seconds: number;
+  /** Visits that got at least this far. */
+  depth: { percent: number; visits: number }[];
+  posts: PostReading[];
+  /** Visits that went on to each place; one visit can go to several. */
+  targets: { label: string; visits: number }[];
+  /** Visits that went on to anywhere at all. */
+  continued: number;
+  devices: Reading[];
+}
 export interface AudienceReport {
+  /** Null until supabase/add-reading-analytics.sql has been run. */
+  reading: ReadingReport | null;
   /** Views in this report, without the ones left out below. */
   views: number;
   /** Views left out: someone who opened HEAVY or more articles in one day. */
@@ -165,7 +204,7 @@ export interface AudienceReport {
   heat: number[][];
   /** views[day][hour] */
   hours: number[][];
-  detail: { date: string; time: string; title: string; section: string; group: string; channel: string; source: string; country: string; province: string; views: number }[];
+  detail: { date: string; time: string; title: string; section: string; group: string; channel: string; source: string; country: string; province: string; device: string; views: number }[];
   insights: string[];
   /** What to do next, each with the number it rests on. */
   actions: { title: string; why: string }[];
@@ -228,7 +267,7 @@ const DAY = 86_400_000;
 export function buildAudience(
   log: ViewRow[],
   posts: PostRow[],
-  range: { fromISO: string; toISO: string; previous?: number | null },
+  range: { fromISO: string; toISO: string; previous?: number | null; clicks?: ClickRow[] | null },
   truncated = false
 ): AudienceReport {
   const opened = new Map<string, number>();
@@ -311,6 +350,7 @@ export function buildAudience(
       country,
       // Readers in Thailand only; views from before provinces were recorded say so.
       province: r.country === "TH" ? THAI_PROVINCES[r.region ?? ""] ?? "ไม่ทราบ" : "",
+      device: r.device ? DEVICES[r.device] : "ไม่ทราบ",
     };
     const key = JSON.stringify(visit);
     const seen = detail.get(key);
@@ -339,6 +379,7 @@ export function buildAudience(
   const channelList = channels.list();
 
   const report: AudienceReport = {
+    reading: range.clicks ? readingOf(rows, range.clicks, byId) : null,
     views: rows.length,
     excluded: log.length - rows.length,
     readers: readers.size,
@@ -382,6 +423,57 @@ export function buildAudience(
   return report;
 }
 
+const middle = (values: number[]) => [...values].sort((a, b) => a - b)[values.length >> 1] ?? 0;
+
+function readingOf(rows: ViewRow[], clicks: ClickRow[], byId: Map<string, PostRow>): ReadingReport {
+  // A device is stored with every view since measuring began. A visit that never
+  // reported back was closed at once, so it counts as not read.
+  const visits = rows.filter((r) => r.device);
+  const ids = new Set(visits.map((r) => r.id));
+  const wentTo = new Map<number, Target[]>();
+  for (const c of clicks)
+    if (ids.has(c.view_id) && c.target in TARGETS) wentTo.set(c.view_id, [...(wentTo.get(c.view_id) ?? []), c.target]);
+
+  const sum = (label: string, set: ViewRow[]): Reading => ({
+    label,
+    visits: set.length,
+    finished: percent(set.filter((r) => (r.read_percent ?? 0) >= FINISHED).length, set.length),
+    seconds: middle(set.map((r) => r.read_seconds ?? 0)),
+  });
+  const targets = (set: ViewRow[]) => {
+    const n = new Map<Target, number>();
+    for (const r of set) for (const t of wentTo.get(r.id) ?? []) n.set(t, (n.get(t) ?? 0) + 1);
+    return [...n].map(([t, v]) => ({ label: TARGETS[t] as string, visits: v })).sort((a, b) => b.visits - a.visits);
+  };
+  const split = <K,>(key: (r: ViewRow) => K) => {
+    const m = new Map<K, ViewRow[]>();
+    for (const r of visits) m.set(key(r), [...(m.get(key(r)) ?? []), r]);
+    return [...m].sort((a, b) => b[1].length - a[1].length);
+  };
+  const all = sum("", visits);
+  return {
+    visits: all.visits,
+    finished: all.finished,
+    seconds: all.seconds,
+    depth: [25, 50, 75, FINISHED].map((p) => ({ percent: p, visits: visits.filter((r) => (r.read_percent ?? 0) >= p).length })),
+    posts: split((r) => r.post_id).map(([id, set]) => ({
+      ...sum(byId.get(id)?.title ?? "บทความที่ลบแล้ว", set),
+      slug: byId.get(id)?.slug ?? "",
+      next: targets(set)[0]?.label ?? "",
+    })),
+    targets: targets(visits),
+    continued: wentTo.size,
+    devices: split((r) => r.device!).map(([d, set]) => sum(DEVICES[d], set)),
+  };
+}
+
+/** 95 → "1 นาที 35 วินาที" */
+export const duration = (s: number) =>
+  s < 60 ? `${s} วินาที` : `${Math.floor(s / 60)} นาที${s % 60 ? ` ${s % 60} วินาที` : ""}`;
+
+/** Fewer measured visits than this say too little to conclude anything. */
+const ENOUGH_VISITS = 30;
+
 /** The findings in plain Thai, with how far to trust them. */
 function insightsOf(r: AudienceReport): string[] {
   if (!r.views) return [];
@@ -410,6 +502,16 @@ function insightsOf(r: AudienceReport): string[] {
   out.push(`คนอ่านมากที่สุดใน${busiest(r.heat)}`);
   if (r.readers)
     out.push(`ผู้อ่าน ${percent(r.multiReaders, r.readers)}% เปิดอ่านมากกว่า 1 บทความในวันเดียวกัน`);
+  if (r.reading && r.reading.visits >= ENOUGH_VISITS) {
+    const { finished, seconds, devices, targets, continued, visits } = r.reading;
+    out.push(`อ่านจนจบ ${finished}% ของการเปิดที่วัดได้ เวลาอ่านค่ากลาง ${duration(seconds)}`);
+    out.push(`${percent(devices[0].visits, visits)}% อ่านจาก${devices[0].label}`);
+    out.push(
+      targets[0]
+        ? `${percent(continued, visits)}% กดไปต่อหลังอ่าน มากที่สุดคือ${targets[0].label}`
+        : "ยังไม่มีใครกดไปต่อหลังอ่าน"
+    );
+  }
   if (r.posts.length > 5)
     out.push(
       `3 บทความแรกรวมกันได้ ${percent(r.posts.slice(0, 3).reduce((a, p) => a + p.views, 0), r.views)}% ของยอดอ่าน จากทั้งหมด ${r.posts.length} บทความที่มีคนเปิด`
@@ -433,10 +535,22 @@ function actionsOf(r: AudienceReport): AudienceReport["actions"] {
   const direct = r.channels.find((c) => c.label === DIRECT);
   if (direct && percent(direct.views, r.views) >= 40)
     out.push({
-      title: "เติม ?utm_source=line (หรือ tiktok, youtube) ท้ายลิงก์ที่แชร์",
-      why: `ตอนนี้ ${percent(direct.views, r.views)}% ไม่ทราบที่มา เติมแล้วจะรู้ว่าโพสต์ไหนพาคนมา`,
+      title: "ใช้ลิงก์จากแท็บ \"สร้างลิงก์แชร์\" ทุกครั้งที่โพสต์",
+      why: `ตอนนี้ ${percent(direct.views, r.views)}% ไม่ทราบที่มา ลิงก์แบบนี้บอกได้ว่าคนมาจากช่องทางไหน`,
     });
   out.push({ title: `ลองลงบทความใหม่ก่อน${busiest(r.heat)}`, why: "เป็นช่วงที่มีคนอ่านมากที่สุดในรอบนี้" });
+  if (r.reading && r.reading.visits >= ENOUGH_VISITS) {
+    const { finished, devices, targets, visits, posts } = r.reading;
+    if (finished < 40)
+      out.push({ title: "ย้ายคำตอบสำคัญขึ้นต้นเรื่อง และตัดส่วนที่ยาวเกิน", why: `มีแค่ ${finished}% ที่อ่านจนจบ` });
+    if (devices[0].label === DEVICES.mobile && percent(devices[0].visits, visits) >= 60)
+      out.push({
+        title: "เขียนย่อหน้าสั้น และเลี่ยงตารางเกิน 3 คอลัมน์",
+        why: `${percent(devices[0].visits, visits)}% อ่านจากมือถือ`,
+      });
+    if (!targets.some((t) => t.label === TARGETS.hire))
+      out.push({ title: "ใส่ลิงก์หน้ารับงานท้ายบทความที่คนเปิดมากที่สุด", why: `ยังไม่มีใครกดไปหน้ารับงาน เริ่มที่ "${posts[0].label}"` });
+  }
   if (r.readers >= 20 && percent(r.multiReaders, r.readers) < 25)
     out.push({
       title: "ใส่ลิงก์อ่านต่อกลางบทความที่คนเข้ามากที่สุด",
@@ -445,7 +559,30 @@ function actionsOf(r: AudienceReport): AudienceReport["actions"] {
   return out;
 }
 
-const REGION = ", region";
+/** Each step needs one more file run in Supabase; an older database is read without the newest columns. */
+const BASE = "id, viewed_at, post_id, slug, referrer, country, visitor_hash";
+const COLUMNS = [
+  `${BASE}, region, device, read_percent, read_seconds`, // supabase/add-reading-analytics.sql
+  `${BASE}, region`, // supabase/add-view-region.sql
+  BASE,
+];
+
+/** Clicks since `fromISO`; null when the table does not exist yet. */
+async function loadClicks(admin: ReturnType<typeof createAdminClient>, fromISO: string): Promise<ClickRow[] | null> {
+  const rows: ClickRow[] = [];
+  for (let at = 0; at < MAX_ROWS; at += PAGE) {
+    const { data, error } = await admin
+      .from("blog_clicks")
+      .select("view_id, target")
+      .gte("clicked_at", fromISO)
+      .order("id")
+      .range(at, at + PAGE - 1);
+    if (error) return null;
+    rows.push(...(data as ClickRow[]));
+    if (data.length < PAGE) break;
+  }
+  return rows;
+}
 
 export async function loadAudience(
   admin: ReturnType<typeof createAdminClient>,
@@ -454,7 +591,8 @@ export async function loadAudience(
 ): Promise<AudienceReport | null> {
   const rows: ViewRow[] = [];
   let truncated = false;
-  let columns = `viewed_at, post_id, slug, referrer, country, visitor_hash${REGION}`;
+  let version = 0;
+  const clicksP = loadClicks(admin, fromISO);
   const postsP = admin.from("blog_posts").select("id, title, slug, tags, view_count");
   const span = Date.parse(toISO) - Date.parse(fromISO);
   const previousP = admin.rpc("blog_range_totals", {
@@ -468,14 +606,13 @@ export async function loadAudience(
     }
     const { data, error } = await admin
       .from("blog_views")
-      .select(columns)
+      .select(COLUMNS[version])
       .gte("viewed_at", fromISO)
       .lte("viewed_at", toISO)
       .order("id", { ascending: false })
       .range(at, at + PAGE - 1);
-    if (error?.code === "42703" && columns.endsWith(REGION)) {
-      // supabase/add-view-region.sql has not been run yet: read the log without provinces.
-      columns = columns.slice(0, -REGION.length);
+    if (error?.code === "42703" && version < COLUMNS.length - 1) {
+      version++; // a column is missing: try the next, shorter list
       at -= PAGE;
       continue;
     }
@@ -493,5 +630,5 @@ export async function loadAudience(
   }
   const { data: before, error: beforeError } = await previousP;
   const previous = beforeError ? null : Number((before as { total: number }[] | null)?.[0]?.total ?? 0);
-  return buildAudience(rows, (posts as PostRow[]) ?? [], { fromISO, toISO, previous }, truncated);
+  return buildAudience(rows, (posts as PostRow[]) ?? [], { fromISO, toISO, previous, clicks: version ? null : await clicksP }, truncated);
 }
