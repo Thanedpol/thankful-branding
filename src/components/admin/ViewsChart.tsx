@@ -5,9 +5,9 @@ import type { SeriesPoint, Bucket } from "@/lib/types";
 
 function fmt(iso: string, bucket: Bucket): string {
   const d = new Date(iso);
-  if (bucket === "hour") return d.toLocaleTimeString("en-US", { hour: "numeric" });
-  if (bucket === "month") return d.toLocaleDateString("en-US", { month: "short", year: "2-digit" });
-  return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  if (bucket === "hour") return d.toLocaleTimeString("en-US", { hour: "numeric", timeZone: "Asia/Bangkok" });
+  if (bucket === "month") return d.toLocaleDateString("en-US", { month: "short", year: "2-digit", timeZone: "Asia/Bangkok" });
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "Asia/Bangkok" });
 }
 
 function BarIcon() {

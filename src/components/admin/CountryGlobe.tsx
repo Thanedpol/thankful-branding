@@ -345,12 +345,13 @@ export default function CountryGlobe({ countries, provinces }: { countries: Plac
         scene.current = createScene(host.current, map, views, (h) => {
           if (!h) return setHover(null);
           const n = (h.area.code && views[h.kind === "province" ? "provinces" : "countries"].get(h.area.code)) || 0;
-          const text =
-            h.kind === "province" && !views.provinces.size
-              ? "ยังไม่มีข้อมูลจังหวัด"
-              : n
-                ? `${nf(n)} ครั้ง`
-                : "ยังไม่มีคนอ่าน";
+          // Older views in Thailand carry no province, so an empty province is not proof of no readers.
+          const unknown = h.kind === "province" ? (views.provinces.get("") ?? 0) : 0;
+          const text = n
+            ? `${nf(n)} ครั้ง`
+            : unknown
+              ? `ไม่พบยอดอ่าน (ไม่ทราบจังหวัดอีก ${nf(unknown)} ครั้ง)`
+              : "ไม่มียอดอ่านในช่วงนี้";
           setHover({ x: h.x, y: h.y, name: h.area.name, fill: h.area.fill, text });
         });
         setAreas(map);
@@ -436,7 +437,7 @@ export default function CountryGlobe({ countries, provinces }: { countries: Plac
         </div>
         <div className="space-y-6">
           {list("ประเทศที่มีคนอ่าน", countries, areas?.countries ?? [], 2.2)}
-          {provinces.length > 0 && list("จังหวัดที่มีคนอ่าน", provinces, areas?.provinces ?? [], 1.3)}
+          {provinces.some((p) => p.code) && list("จังหวัดที่มีคนอ่าน", provinces, areas?.provinces ?? [], 1.3)}
         </div>
       </div>
       <p className="mt-4 text-[11px] text-muted">

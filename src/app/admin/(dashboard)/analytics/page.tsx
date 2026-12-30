@@ -1,22 +1,35 @@
 import { requireAdmin } from "@/lib/admin-auth";
 import Link from "next/link";
-import { createAdminClient } from "@/lib/supabase/admin";
-import { isSupabaseConfigured } from "@/lib/demo-data";
-import ViewsChart from "@/components/admin/ViewsChart";
-import AnalyticsRangePicker from "@/components/admin/AnalyticsRangePicker";
 import AllLink from "@/components/admin/AllLink";
-import AnalyticsDownload from "@/components/admin/AnalyticsDownload";
 import AnalyticsBreakdown from "@/components/admin/AnalyticsBreakdown";
-import { demoSeries, rangeQuery, resolveRange, safeRpc } from "@/lib/analytics-range";
-import type {
-  BlogViewTotals,
-  SeriesPoint,
-  RangeTotals,
-  TopPost,
-  DimensionCount,
-} from "@/lib/types";
+import AnalyticsDownload from "@/components/admin/AnalyticsDownload";
+import AnalyticsRangePicker from "@/components/admin/AnalyticsRangePicker";
+import ViewsChart from "@/components/admin/ViewsChart";
+import { rangeQuery, resolveRange, safeRpc, thaiDayStart } from "@/lib/analytics-range";
+import { loadAudience, shortList } from "@/lib/audience";
+import { isSupabaseConfigured } from "@/lib/demo-data";
+import { createAdminClient } from "@/lib/supabase/admin";
+import type { RangeTotals } from "@/lib/types";
 
 export const revalidate = 0;
+
+/** The headline cards: the same whole Thai days as the range buttons below them. */
+async function headline(admin: ReturnType<typeof createAdminClient>) {
+  const until = new Date(thaiDayStart(-1).getTime() - 1).toISOString();
+  const since = (from: string) =>
+    safeRpc<RangeTotals[]>(admin, "blog_range_totals", { p_from: from, p_to: until }, []).then((r) => r[0]);
+  const [all, today, week, month] = await Promise.all([
+    since("2000-01-01T00:00:00Z"),
+    ...[0, 6, 29].map((back) => since(thaiDayStart(back).toISOString())),
+  ]);
+  return [
+    { label: "Total views", value: all?.total, hint: "ทั้งหมดที่บันทึกไว้" },
+    { label: "Today", value: today?.total, hint: "ตั้งแต่เที่ยงคืน" },
+    { label: "Last 7 days", value: week?.total, hint: "รวมวันนี้" },
+    { label: "Last 30 days", value: month?.total, hint: "รวมวันนี้" },
+    { label: "Unique visitors", value: month?.unique_visitors, hint: "30 วัน" },
+  ];
+}
 
 export default async function AnalyticsPage({
   searchParams,
@@ -25,79 +38,13 @@ export default async function AnalyticsPage({
 }) {
   await requireAdmin();
   const sp = await searchParams;
-
   const r = resolveRange(sp);
-  const { activeDays, fromDate, toDate, bucket, label, fromISO, toISO } = r;
-
-  // ── Fetch ─────────────────────────────────────────────────────────────────
-  let totals: BlogViewTotals = { total: 0, today: 0, last7: 0, last30: 0, unique30: 0 };
-  let series: SeriesPoint[] = [];
-  let rangeTotals: RangeTotals = { total: 0, unique_visitors: 0 };
-  let top: TopPost[] = [];
-  let referrers: DimensionCount[] = [];
-  let countries: DimensionCount[] = [];
-  let notMigrated = false;
-
-  if (isSupabaseConfigured()) {
-    const admin = createAdminClient();
-    const [totalsRows, seriesRows, rangeRows, topRows, refRows, countryRows] = await Promise.all([
-      safeRpc<BlogViewTotals[]>(admin, "blog_view_totals", {}, []),
-      safeRpc<SeriesPoint[]>(admin, "blog_views_series", { p_from: fromISO, p_to: toISO, p_bucket: bucket }, []),
-      safeRpc<RangeTotals[]>(admin, "blog_range_totals", { p_from: fromISO, p_to: toISO }, []),
-      safeRpc<TopPost[]>(admin, "blog_top_posts_range", { p_from: fromISO, p_to: toISO, lim: 10 }, []),
-      safeRpc<DimensionCount[]>(admin, "blog_views_by_referrer_range", { p_from: fromISO, p_to: toISO, lim: 8 }, []),
-      safeRpc<DimensionCount[]>(admin, "blog_views_by_country_range", { p_from: fromISO, p_to: toISO, lim: 8 }, []),
-    ]);
-    totals = totalsRows[0] ?? totals;
-    series = seriesRows;
-    rangeTotals = rangeRows[0] ?? rangeTotals;
-    top = topRows;
-    referrers = refRows;
-    countries = countryRows;
-    // A working series function always zero-fills ≥1 bucket; empty ⇒ not migrated.
-    notMigrated = series.length === 0;
-  } else {
-    // Demo — synthesize a believable dataset so the page is fully reviewable.
-    series = demoSeries(fromDate, toDate, bucket);
-    const sum = series.reduce((a, d) => a + d.views, 0);
-    rangeTotals = { total: sum, unique_visitors: Math.round(sum * 0.62) };
-    totals = {
-      total: sum + 3120,
-      today: series[series.length - 1]?.views ?? 0,
-      last7: Math.round(sum * 0.3),
-      last30: sum,
-      unique30: Math.round(sum * 0.62),
-    };
-    top = [
-      { post_id: "b1", title: "Why Agents Beat Pipelines", slug: "why-agents-beat-pipelines", views: 512, total: 1284 },
-      { post_id: "b3", title: "Designing Interfaces for the Year 2049", slug: "interfaces-2049", views: 331, total: 842 },
-      { post_id: "b2", title: "The Hidden Cost of Context Windows", slug: "hidden-cost-of-context-windows", views: 208, total: 511 },
-    ];
-    referrers = [
-      { label: "google.com", views: 486 },
-      { label: "Direct / unknown", views: 312 },
-      { label: "facebook.com", views: 174 },
-      { label: "x.com", views: 121 },
-      { label: "linkedin.com", views: 63 },
-    ];
-    countries = [
-      { label: "TH", views: 742 },
-      { label: "US", views: 214 },
-      { label: "SG", views: 96 },
-      { label: "GB", views: 58 },
-      { label: "JP", views: 41 },
-    ];
-  }
-
-  const query = rangeQuery(activeDays, sp);
+  const query = rangeQuery(r.activeDays, sp);
   const all = `/admin/analytics/insights?${query}`;
-  const stats = [
-    { label: "Total views", value: totals.total, hint: "all time" },
-    { label: "Today", value: totals.today, hint: "so far" },
-    { label: "Last 7 days", value: totals.last7, hint: "rolling" },
-    { label: "Last 30 days", value: totals.last30, hint: "rolling" },
-    { label: "Unique visitors", value: totals.unique30, hint: "30 days" },
-  ];
+  const admin = isSupabaseConfigured() ? createAdminClient() : null;
+  // The same report as the full page and the downloads, so the numbers cannot differ.
+  const [stats, report] = admin ? await Promise.all([headline(admin), loadAudience(admin, r)]) : [[], null];
+  const top = report?.posts.slice(0, 10) ?? [];
 
   return (
     <div>
@@ -109,11 +56,10 @@ export default async function AnalyticsPage({
         </span>
       </div>
 
-      {notMigrated && (
-        <div className="mb-8 rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 font-mono text-xs leading-relaxed text-amber-300">
-          ⚠ ยังไม่พบฟังก์ชันช่วงเวลา — รัน <code>supabase/add-analytics-ranges.sql</code> ใน
-          Supabase SQL Editor เพื่อเปิดใช้การเลือกช่วงเวลา (1 วัน / 7 / 14 วัน / 3 / 6 เดือน / 1 ปี / กำหนดเอง)
-        </div>
+      {!report && (
+        <p className="mb-8 rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-sm leading-relaxed text-amber-300">
+          อ่านข้อมูลไม่สำเร็จ ลองโหลดหน้านี้ใหม่อีกครั้ง
+        </p>
       )}
 
       {/* Headline counters (fixed standard windows) */}
@@ -121,7 +67,7 @@ export default async function AnalyticsPage({
         {stats.map((s) => (
           <div key={s.label} className="glass p-5">
             <p className="font-display text-3xl font-bold text-gradient">
-              {s.value.toLocaleString()}
+              {s.value === undefined ? "–" : Number(s.value).toLocaleString()}
             </p>
             <p className="mt-2 font-mono text-[11px] uppercase tracking-wider text-muted">
               {s.label}
@@ -134,16 +80,16 @@ export default async function AnalyticsPage({
       {/* Range selector + trend chart */}
       <div className="mt-8">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <AnalyticsRangePicker activeDays={activeDays} from={sp.from} to={sp.to} />
+          <AnalyticsRangePicker activeDays={r.activeDays} from={sp.from} to={sp.to} />
           <AnalyticsDownload query={query} />
         </div>
         <div className="mt-4">
           <ViewsChart
-            data={series}
-            bucket={bucket}
-            label={label}
-            totalInRange={rangeTotals.total}
-            uniqueInRange={rangeTotals.unique_visitors}
+            data={report?.series ?? []}
+            bucket={r.bucket}
+            label={r.label}
+            totalInRange={report?.views}
+            uniqueInRange={report?.readers}
           />
         </div>
       </div>
@@ -160,17 +106,17 @@ export default async function AnalyticsPage({
               <p className="p-6 font-mono text-sm text-muted">No views recorded yet.</p>
             ) : (
               top.map((p, i) => (
-                <div key={p.post_id} className="flex items-center gap-4 p-4">
+                <div key={p.slug || i} className="flex items-center gap-4 p-4">
                   <span className="w-5 shrink-0 text-center font-mono text-sm text-cyan/50">
                     {i + 1}
                   </span>
                   <div className="min-w-0 flex-1">
                     <Link
-                      href={`/ai/${p.slug}`}
+                      href={p.path || all}
                       target="_blank"
                       className="block truncate font-body hover:text-cyan"
                     >
-                      {p.title}
+                      {p.label}
                     </Link>
                     <p className="font-mono text-[11px] text-ink/40">
                       {p.total.toLocaleString()} all-time
@@ -184,13 +130,15 @@ export default async function AnalyticsPage({
             )}
           </div>
           <p className="mt-2 font-mono text-[10px] text-ink/30">
-            Ranked by views in {label}.
+            {top.length < (report?.posts.length ?? 0)
+              ? `10 อันดับแรกจาก ${report!.posts.length} บทความที่มีคนเปิดในช่วง ${r.label}`
+              : `ทุกบทความที่มีคนเปิดในช่วง ${r.label}`}
           </p>
         </div>
 
         <div className="space-y-6 lg:col-span-2">
-          <AnalyticsBreakdown title="Top referrers" rows={referrers} allHref={`${all}#referrers`} />
-          <AnalyticsBreakdown title="Top countries" rows={countries} allHref={`${all}#countries`} />
+          <AnalyticsBreakdown title="Top referrers" rows={shortList(report?.sources ?? [])} allHref={`${all}#referrers`} />
+          <AnalyticsBreakdown title="Top countries" rows={shortList(report?.countries ?? [])} allHref={`${all}#countries`} />
         </div>
       </div>
     </div>

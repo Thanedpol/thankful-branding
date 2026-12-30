@@ -26,7 +26,7 @@ export default async function InsightsPage({
   const days = rangeDays(r);
   const admin = isSupabaseConfigured() ? createAdminClient() : null;
   const [report, search, posts] = await Promise.all([
-    admin && loadAudience(admin, r.fromISO, r.toISO),
+    admin && loadAudience(admin, r),
     loadSearch(days.from, days.to),
     admin?.from("blog_posts").select("title, slug, tags").eq("status", "published").order("published_at", { ascending: false }),
   ]);

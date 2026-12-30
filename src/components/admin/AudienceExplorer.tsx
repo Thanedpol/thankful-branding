@@ -53,10 +53,10 @@ export default function AudienceExplorer({
           <Fact label="รู้ว่ามาจากไหน" value={`${percent(r.views - direct, r.views)}%`} hint="ที่เหลือเข้าตรงหรือแอปไม่บอกที่มา" />
           <Fact label="รู้ประเทศ" value={`${percent(r.views - unknownCountry, r.views)}%`} hint={`มากที่สุด ${r.countries[0].label}`} />
         </dl>
-        {r.excluded > 0 && (
+        {r.heavy > 0 && (
           <p className="mt-3 text-xs leading-relaxed text-muted">
-            ตัดออก {nf(r.excluded)} ครั้ง จากคนที่เปิด {HEAVY} บทความขึ้นไปในวันเดียว น่าจะเป็นการตรวจเว็บหรือบอต
-            ตัวเลขด้านบนของหน้าและกราฟแรกยังนับรวมอยู่
+            ในนี้มี {nf(r.heavy)} ครั้งจากคนที่เปิด {HEAVY} บทความขึ้นไปในวันเดียว อาจเป็นการตรวจเว็บหรือบอต
+            นับรวมอยู่ในทุกตัวเลขของทุกหน้า
           </p>
         )}
         {r.truncated && <p className="mt-3 text-xs text-muted">ช่วงนี้ข้อมูลยาวมาก แสดงเฉพาะ 50,000 ครั้งล่าสุด</p>}
@@ -427,7 +427,8 @@ function ChannelPanel({ r, share }: { r: AudienceReport; share: ReactNode }) {
 
 // ─── Top countries ───────────────────────────────────────────────────────────
 function CountryPanel({ r }: { r: AudienceReport }) {
-  const located = r.provinces.reduce((a, p) => a + p.views, 0);
+  const thailand = r.provinces.reduce((a, p) => a + p.views, 0);
+  const located = r.provinces.some((p) => p.code);
   return (
     <Panel
       id="countries"
@@ -456,14 +457,14 @@ function CountryPanel({ r }: { r: AudienceReport }) {
         },
         {
           label: "อันดับจังหวัด",
-          note: "ประเมินจากเครือข่ายอินเทอร์เน็ต เน็ตมือถือมักแสดงเป็นกรุงเทพฯ แม้อยู่จังหวัดอื่น",
+          note: `ทุกบรรทัดรวมกันเท่ากับยอดของไทย ${nf(thailand)} ครั้ง เว็บเริ่มเก็บจังหวัดเมื่อ 30 ธ.ค. 2569 ยอดก่อนหน้านั้นอยู่ใน "ไม่ทราบจังหวัด" จังหวัดประเมินจากเครือข่ายอินเทอร์เน็ต เน็ตมือถือมักแสดงเป็นกรุงเทพฯ`,
           body: located ? (
             <ol>
               {r.provinces.map((p) => (
                 <Bar
                   key={p.code}
-                  share={p.views / located}
-                  value={`${percent(p.views, located)}%`}
+                  share={p.views / thailand}
+                  value={`${percent(p.views, thailand)}%`}
                   label={p.label}
                   detail={`${nf(p.views)} ครั้ง · ผู้อ่าน ${nf(p.readers)}`}
                 />
@@ -471,8 +472,7 @@ function CountryPanel({ r }: { r: AudienceReport }) {
             </ol>
           ) : (
             <p className="py-6 text-sm leading-relaxed text-muted">
-              ยังไม่มีข้อมูลจังหวัด เว็บจะเริ่มเก็บหลังรันไฟล์ supabase/add-view-region.sql ใน Supabase
-              ยอดอ่านก่อนหน้านั้นบอกได้แค่ประเทศ
+              ช่วงนี้ยังไม่มียอดอ่านที่ทราบจังหวัด
             </p>
           ),
         },

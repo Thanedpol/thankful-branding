@@ -1,5 +1,6 @@
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { postPath, sectionOf } from "@/lib/blog-sections";
+import type { Bucket, SeriesPoint } from "@/lib/types";
 import { DEVICES, FINISHED, TARGETS, type Device, type Target } from "@/lib/reading";
 import { THAI_PROVINCES } from "@/lib/thai-provinces";
 
@@ -175,10 +176,10 @@ export interface ReadingReport {
 export interface AudienceReport {
   /** Null until supabase/add-reading-analytics.sql has been run. */
   reading: ReadingReport | null;
-  /** Views in this report, without the ones left out below. */
+  /** Every view in the range. All other figures add up to this. */
   views: number;
-  /** Views left out: someone who opened HEAVY or more articles in one day. */
-  excluded: number;
+  /** How many of them came from someone who opened HEAVY or more articles in one day. */
+  heavy: number;
   readers: number;
   /** Readers who opened two or more articles on the same day. */
   multiReaders: number;
@@ -189,6 +190,8 @@ export interface AudienceReport {
   countries: PlaceTally[];
   provinces: PlaceTally[];
   daily: Tally[];
+  /** Views per hour, day, week or month, with empty steps as 0. */
+  series: SeriesPoint[];
   trend: {
     /** First day of each step; a step is a day, or a week in long ranges. */
     steps: string[];
@@ -212,8 +215,8 @@ export interface AudienceReport {
   truncated: boolean;
 }
 
-/** Opening this many articles in a day looks like checking the site or a bot, and
- *  one such visitor would outweigh every real reader at the current traffic. */
+/** Opening this many articles in a day looks like checking the site or a bot. Those
+ *  views are counted like any other; the report only says how many there are. */
 export const HEAVY = 8;
 
 const PAGE = 1000;
@@ -265,14 +268,14 @@ function likelyShare(k: number, n: number): { low: number; high: number } {
 const DAY = 86_400_000;
 
 export function buildAudience(
-  log: ViewRow[],
+  rows: ViewRow[],
   posts: PostRow[],
-  range: { fromISO: string; toISO: string; previous?: number | null; clicks?: ClickRow[] | null },
+  range: { fromISO: string; toISO: string; previous?: number | null; clicks?: ClickRow[] | null; bucket?: Bucket },
   truncated = false
 ): AudienceReport {
   const opened = new Map<string, number>();
-  for (const v of log) if (v.visitor_hash) opened.set(v.visitor_hash, (opened.get(v.visitor_hash) ?? 0) + 1);
-  const rows = log.filter((v) => (opened.get(v.visitor_hash ?? "") ?? 0) < HEAVY);
+  for (const v of rows) if (v.visitor_hash) opened.set(v.visitor_hash, (opened.get(v.visitor_hash) ?? 0) + 1);
+  const heavy = [...opened.values()].filter((n) => n >= HEAVY).reduce((a, n) => a + n, 0);
 
   const start = Date.parse(bangkok(range.fromISO).date);
   const days = Math.round((Date.parse(bangkok(range.toISO).date) - start) / DAY) + 1;
@@ -312,7 +315,8 @@ export function buildAudience(
     channels.add(channel, reader);
     sources.add(source, reader);
     countries.add(r.country ?? "", reader);
-    if (r.country === "TH" && r.region && THAI_PROVINCES[r.region]) provinces.add(r.region, reader);
+    // Views without a province keep their own line, so the provinces add up to Thailand.
+    if (r.country === "TH") provinces.add(THAI_PROVINCES[r.region ?? ""] ? r.region! : "", reader);
     daily.add(at.date, reader);
     groupViews.add(group, reader);
     postViews.add(r.post_id, reader);
@@ -381,7 +385,8 @@ export function buildAudience(
   const report: AudienceReport = {
     reading: range.clicks ? readingOf(rows, range.clicks, byId) : null,
     views: rows.length,
-    excluded: log.length - rows.length,
+    heavy,
+    series: seriesOf(rows, range.fromISO, range.toISO, range.bucket ?? "day"),
     readers: readers.size,
     multiReaders: [...readers.values()].filter((s) => s.size > 1).length,
     groups,
@@ -401,7 +406,7 @@ export function buildAudience(
     channels: channelList,
     sources: sources.list(),
     countries: countries.list().map((t) => ({ ...t, code: t.label, label: countryName(t.label) })),
-    provinces: provinces.list().map((t) => ({ ...t, code: t.label, label: THAI_PROVINCES[t.label] })),
+    provinces: provinces.list().map((t) => ({ ...t, code: t.label, label: THAI_PROVINCES[t.label] ?? "ไม่ทราบจังหวัด" })),
     daily: daily.list().sort((a, b) => a.label.localeCompare(b.label)),
     trend: {
       steps,
@@ -421,6 +426,33 @@ export function buildAudience(
   report.insights = insightsOf(report);
   report.actions = actionsOf(report);
   return report;
+}
+
+/** Steps in Thai time, so a bar for 26 December holds that day in Thailand. */
+function seriesOf(rows: ViewRow[], fromISO: string, toISO: string, bucket: Bucket): SeriesPoint[] {
+  const shift = 7 * 3_600_000;
+  const floor = (ms: number) => {
+    const d = new Date(ms + shift);
+    if (bucket === "hour") d.setUTCMinutes(0, 0, 0);
+    else d.setUTCHours(0, 0, 0, 0);
+    if (bucket === "week") d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+    if (bucket === "month") d.setUTCDate(1);
+    return d;
+  };
+  const counts = new Map<string, number>();
+  const iso = (d: Date) => new Date(d.getTime() - shift).toISOString();
+  const last = floor(Date.parse(toISO));
+  for (const d = floor(Date.parse(fromISO)); d <= last; ) {
+    counts.set(iso(d), 0);
+    if (bucket === "hour") d.setUTCHours(d.getUTCHours() + 1);
+    else if (bucket === "month") d.setUTCMonth(d.getUTCMonth() + 1);
+    else d.setUTCDate(d.getUTCDate() + (bucket === "week" ? 7 : 1));
+  }
+  for (const r of rows) {
+    const at = iso(floor(Date.parse(r.viewed_at)));
+    counts.set(at, (counts.get(at) ?? 0) + 1);
+  }
+  return [...counts].map(([bucket_start, views]) => ({ bucket_start, views }));
 }
 
 const middle = (values: number[]) => [...values].sort((a, b) => a - b)[values.length >> 1] ?? 0;
@@ -480,7 +512,7 @@ function insightsOf(r: AudienceReport): string[] {
   const out: string[] = [];
   const [first, second] = r.groups;
   if (r.previous !== null && r.previous >= 20) {
-    const change = Math.round(((r.views + r.excluded - r.previous) / r.previous) * 100);
+    const change = Math.round(((r.views - r.previous) / r.previous) * 100);
     out.push(
       change === 0
         ? "ยอดอ่านเท่ากับช่วงก่อนหน้าที่ยาวเท่ากัน"
@@ -515,6 +547,10 @@ function insightsOf(r: AudienceReport): string[] {
   if (r.posts.length > 5)
     out.push(
       `3 บทความแรกรวมกันได้ ${percent(r.posts.slice(0, 3).reduce((a, p) => a + p.views, 0), r.views)}% ของยอดอ่าน จากทั้งหมด ${r.posts.length} บทความที่มีคนเปิด`
+    );
+  if (percent(r.heavy, r.views) >= 10)
+    out.push(
+      `${percent(r.heavy, r.views)}% ของยอดอ่านมาจากคนที่เปิด ${HEAVY} บทความขึ้นไปในวันเดียว อาจเป็นการตรวจเว็บหรือบอต สัดส่วนต่าง ๆ จึงอาจเอียงได้`
     );
   if (r.views < FEW)
     out.push(`ช่วงนี้มียอดอ่าน ${r.views.toLocaleString()} ครั้ง ยังน้อยเกินจะสรุปแน่ชัด ใช้ดูแนวโน้มก่อน`);
@@ -586,8 +622,9 @@ async function loadClicks(admin: ReturnType<typeof createAdminClient>, fromISO: 
 
 export async function loadAudience(
   admin: ReturnType<typeof createAdminClient>,
-  fromISO: string,
-  toISO: string
+  { fromISO, toISO, bucket }: { fromISO: string; toISO: string; bucket?: Bucket },
+  /** Only this article's views. */
+  postId?: string
 ): Promise<AudienceReport | null> {
   const rows: ViewRow[] = [];
   let truncated = false;
@@ -595,22 +632,21 @@ export async function loadAudience(
   const clicksP = loadClicks(admin, fromISO);
   const postsP = admin.from("blog_posts").select("id, title, slug, tags, view_count");
   const span = Date.parse(toISO) - Date.parse(fromISO);
-  const previousP = admin.rpc("blog_range_totals", {
-    p_from: new Date(Date.parse(fromISO) - span).toISOString(),
-    p_to: fromISO,
-  });
+  let earlier = admin
+    .from("blog_views")
+    .select("id", { count: "exact", head: true })
+    .gte("viewed_at", new Date(Date.parse(fromISO) - span).toISOString())
+    .lt("viewed_at", fromISO);
+  if (postId) earlier = earlier.eq("post_id", postId);
+  const previousP = Promise.resolve(earlier);
   for (let at = 0; ; at += PAGE) {
     if (at >= MAX_ROWS) {
       truncated = true;
       break;
     }
-    const { data, error } = await admin
-      .from("blog_views")
-      .select(COLUMNS[version])
-      .gte("viewed_at", fromISO)
-      .lte("viewed_at", toISO)
-      .order("id", { ascending: false })
-      .range(at, at + PAGE - 1);
+    let page = admin.from("blog_views").select(COLUMNS[version]).gte("viewed_at", fromISO).lte("viewed_at", toISO);
+    if (postId) page = page.eq("post_id", postId);
+    const { data, error } = await page.order("id", { ascending: false }).range(at, at + PAGE - 1);
     if (error?.code === "42703" && version < COLUMNS.length - 1) {
       version++; // a column is missing: try the next, shorter list
       at -= PAGE;
@@ -628,7 +664,14 @@ export async function loadAudience(
     console.error("[audience] posts failed", error.message);
     return null;
   }
-  const { data: before, error: beforeError } = await previousP;
-  const previous = beforeError ? null : Number((before as { total: number }[] | null)?.[0]?.total ?? 0);
-  return buildAudience(rows, (posts as PostRow[]) ?? [], { fromISO, toISO, previous, clicks: version ? null : await clicksP }, truncated);
+  const { count: before, error: beforeError } = await previousP;
+  const previous = beforeError ? null : (before ?? 0);
+  return buildAudience(rows, (posts as PostRow[]) ?? [], { fromISO, toISO, bucket, previous, clicks: version ? null : await clicksP }, truncated);
+}
+
+/** The first `size` rows and one line for the rest, so a short list still adds up to every view. */
+export function shortList(rows: Tally[], size = 8): { label: string; views: number }[] {
+  if (rows.length <= size) return rows;
+  const rest = rows.slice(size - 1);
+  return [...rows.slice(0, size - 1), { label: `อื่น ๆ ${rest.length} รายการ`, views: rest.reduce((a, r) => a + r.views, 0) }];
 }

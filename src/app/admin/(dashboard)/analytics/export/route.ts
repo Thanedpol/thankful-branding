@@ -34,7 +34,7 @@ export async function GET(request: NextRequest) {
   const wanted = q.get("format");
   const format = wanted === "csv" || wanted === "pdf" ? wanted : "xlsx";
   const [report, search] = await Promise.all([
-    loadAudience(createAdminClient(), r.fromISO, r.toISO),
+    loadAudience(createAdminClient(), r),
     format === "csv" ? ({ status: "off" } as const) : loadSearch(from, to), // a .csv has no place for it
   ]);
   if (!report) return new Response("อ่านข้อมูลไม่สำเร็จ ลองใหม่อีกครั้ง", { status: 502 });
@@ -138,7 +138,7 @@ function sheetsOf(r: AudienceReport, search: SearchReport, from: string, to: str
         ["ช่วงเวลา", `${from} ถึง ${to}`],
         ["ยอดอ่าน", r.views],
         ["ผู้อ่าน", r.readers],
-        ["ตัดออก", `${r.excluded} ครั้ง จากคนที่เปิด ${HEAVY} บทความขึ้นไปในวันเดียว น่าจะเป็นการตรวจเว็บหรือบอต`],
+        ["อาจไม่ใช่ผู้อ่านจริง", `${r.heavy} ครั้ง จากคนที่เปิด ${HEAVY} บทความขึ้นไปในวันเดียว อาจเป็นการตรวจเว็บหรือบอต นับรวมอยู่ในทุกตัวเลข`],
         ...findingRows(r),
         ["กลุ่มความสนใจคืออะไร", "ประเมินจากหัวข้อบทความที่เปิดอ่าน เว็บไซต์ไม่ได้เก็บอายุ เพศ หรืออาชีพ"],
         ["นับผู้อ่านอย่างไร", "นับไม่ซ้ำภายในวันเดียวกัน คนเดิมที่กลับมาวันอื่นนับใหม่"],

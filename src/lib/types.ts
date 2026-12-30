@@ -61,15 +61,6 @@ export type BlogPreview = Omit<BlogPost, "body" | "member_body" | "status">;
 
 // ─── Blog analytics (self-built view tracking) ───────────────────────────────
 
-/** Headline counters returned by the `blog_view_totals()` RPC. */
-export interface BlogViewTotals {
-  total: number;
-  today: number;
-  last7: number;
-  last30: number;
-  unique30: number;
-}
-
 /** One point in the daily views series (`blog_views_daily`). */
 export interface DailyViews {
   day: string; // ISO date (YYYY-MM-DD)
@@ -89,15 +80,6 @@ export type Bucket = "hour" | "day" | "week" | "month";
 export interface RangeTotals {
   total: number;
   unique_visitors: number;
-}
-
-/** A row of the top-posts table (`blog_top_posts`). */
-export interface TopPost {
-  post_id: string;
-  title: string;
-  slug: string;
-  views: number; // within the selected window
-  total: number; // all-time
 }
 
 /** A labelled bucket in a dimension breakdown (referrer / country). */

@@ -1,5 +1,5 @@
 import { createAdminClient } from "@/lib/supabase/admin";
-import type { Bucket, SeriesPoint } from "@/lib/types";
+import type { Bucket } from "@/lib/types";
 
 // Shared analytics helpers used by the site-wide dashboard and the per-post one.
 
@@ -15,24 +15,26 @@ export function bucketFor(spanDays: number): Bucket {
   return "month";
 }
 
-/** Human label for the chart header. */
+/** Label for the chart header. */
 export function rangeLabel(days: number | null, from?: string, to?: string): string {
-  if (days === null) return `${from} → ${to}`;
-  if (days === 1) return "last 24 hours";
-  if (days <= 30) return `last ${days} days`;
-  if (days < 365) return `last ${Math.round(days / 30)} months`;
-  return "last 12 months";
+  if (days === null) return `${from} ถึง ${to}`;
+  return days === 1 ? "วันนี้" : `${days} วันล่าสุด`;
+}
+
+const THAI = 7 * 3_600_000;
+/** Midnight in Thailand at the start of the day that is `back` days ago. */
+export function thaiDayStart(back = 0): Date {
+  const day = new Date(Date.now() + THAI).toISOString().slice(0, 10);
+  return new Date(Date.parse(day) - THAI - back * DAY_MS);
 }
 
 /** The chosen range as a query string, to carry it to another analytics page. */
 export const rangeQuery = (days: number | null, sp: { from?: string; to?: string }) =>
   days === null ? `from=${sp.from}&to=${sp.to}` : `range=${days}`;
 
-/** The range as two dates, for file names and for Google. */
+/** The range as two dates in Thai time, for file names and for Google. */
 export function rangeDays(r: ResolvedRange): { from: string; to: string } {
-  // Presets run up to this moment, so they are read in Thai time; a custom range is already whole days.
-  const shift = r.activeDays === null ? 0 : 7 * 3_600_000;
-  const day = (d: Date) => new Date(d.getTime() + shift).toISOString().slice(0, 10);
+  const day = (d: Date) => new Date(d.getTime() + THAI).toISOString().slice(0, 10);
   return { from: day(r.fromDate), to: day(r.toDate) };
 }
 
@@ -47,7 +49,11 @@ export interface ResolvedRange {
   toISO: string;
 }
 
-/** Turn ?range=/?from=&to= search params into a concrete window + bucket. */
+/**
+ * Turn ?range=/?from=&to= search params into a concrete window + bucket. Every
+ * range is whole days in Thai time, today included, so the same choice gives the
+ * same views on every page and in every file.
+ */
 export function resolveRange(sp: {
   range?: string;
   from?: string;
@@ -59,12 +65,12 @@ export function resolveRange(sp: {
 
   if (sp.from && sp.to && DATE_RE.test(sp.from) && DATE_RE.test(sp.to) && sp.from <= sp.to) {
     activeDays = null;
-    fromDate = new Date(`${sp.from}T00:00:00.000Z`);
-    toDate = new Date(`${sp.to}T23:59:59.999Z`);
+    fromDate = new Date(`${sp.from}T00:00:00.000+07:00`);
+    toDate = new Date(`${sp.to}T23:59:59.999+07:00`);
   } else {
     activeDays = PRESET_DAYS.includes(Number(sp.range)) ? Number(sp.range) : 7;
-    toDate = new Date();
-    fromDate = new Date(toDate.getTime() - activeDays * DAY_MS);
+    fromDate = thaiDayStart(activeDays - 1);
+    toDate = new Date(thaiDayStart(-1).getTime() - 1);
   }
 
   const spanDays = (toDate.getTime() - fromDate.getTime()) / DAY_MS;
@@ -79,38 +85,6 @@ export function resolveRange(sp: {
     fromISO: fromDate.toISOString(),
     toISO: toDate.toISOString(),
   };
-}
-
-// ─── Demo series (renders the dashboard with no backend) ─────────────────────
-function stepDate(d: Date, bucket: Bucket): Date {
-  const n = new Date(d);
-  if (bucket === "hour") n.setUTCHours(n.getUTCHours() + 1);
-  else if (bucket === "day") n.setUTCDate(n.getUTCDate() + 1);
-  else if (bucket === "week") n.setUTCDate(n.getUTCDate() + 7);
-  else n.setUTCMonth(n.getUTCMonth() + 1);
-  return n;
-}
-function truncDate(d: Date, bucket: Bucket): Date {
-  const n = new Date(d);
-  n.setUTCMilliseconds(0);
-  n.setUTCSeconds(0);
-  n.setUTCMinutes(0);
-  if (bucket !== "hour") n.setUTCHours(0);
-  if (bucket === "week") n.setUTCDate(n.getUTCDate() - ((n.getUTCDay() + 6) % 7));
-  if (bucket === "month") n.setUTCDate(1);
-  return n;
-}
-export function demoSeries(from: Date, to: Date, bucket: Bucket): SeriesPoint[] {
-  const pts: SeriesPoint[] = [];
-  let cur = truncDate(from, bucket);
-  let i = 0;
-  while (cur <= to && i < 800) {
-    const views = 8 + Math.round(24 * Math.abs(Math.sin(i / 3.1))) + (i % 4);
-    pts.push({ bucket_start: cur.toISOString(), views });
-    cur = stepDate(cur, bucket);
-    i++;
-  }
-  return pts;
 }
 
 /** Any RPC failure (incl. "migration not run") → fallback, never throws. */

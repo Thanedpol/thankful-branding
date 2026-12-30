@@ -123,9 +123,9 @@ export function buildAudiencePdf(r: AudienceReport, search: SearchReport, from: 
     put(value, x, y + 13);
   });
   y += 46;
-  if (r.excluded) {
+  if (r.heavy) {
     style("text", 9, MUTED);
-    paragraph(`ตัดออก ${nf(r.excluded)} ครั้ง จากคนที่เปิด ${HEAVY} บทความขึ้นไปในวันเดียว น่าจะเป็นการตรวจเว็บหรือบอต`);
+    paragraph(`ในนี้มี ${nf(r.heavy)} ครั้งจากคนที่เปิด ${HEAVY} บทความขึ้นไปในวันเดียว อาจเป็นการตรวจเว็บหรือบอต`);
   }
 
   if (!r.views) {
@@ -183,8 +183,8 @@ export function buildAudiencePdf(r: AudienceReport, search: SearchReport, from: 
     bars(r.channels, r.views);
     heading("Top countries");
     bars(r.countries.slice(0, 15), r.views);
-    if (r.provinces.length) {
-      heading("จังหวัดในไทย", "ประเมินจากเครือข่ายอินเทอร์เน็ต เน็ตมือถือมักแสดงเป็นกรุงเทพฯ แม้อยู่จังหวัดอื่น");
+    if (r.provinces.some((p) => p.code)) {
+      heading("จังหวัดในไทย", "รวมกันเท่ากับยอดของไทย เว็บเริ่มเก็บจังหวัดเมื่อ 30 ธ.ค. 2569 จังหวัดประเมินจากเครือข่ายอินเทอร์เน็ต");
       bars(r.provinces.slice(0, 20), r.provinces.reduce((a, p) => a + p.views, 0));
     }
 
