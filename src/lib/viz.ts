@@ -181,10 +181,13 @@ export function runViz(
   on: VizFrameEvents = {}
 ) {
   const frame = document.createElement("iframe");
-  frame.setAttribute("sandbox", "allow-scripts allow-popups");
+  // A source link opens a normal tab. Without the last flag the new tab keeps
+  // the chart's empty origin, and some sites then show a blank page.
+  frame.setAttribute("sandbox", "allow-scripts allow-popups allow-popups-to-escape-sandbox");
   frame.title = v.title || "กราฟ";
   frame.style.height = `${v.height || 360}px`;
   let grown = 0;
+  let grownAt = 0;
   const post = (m: object) => frame.contentWindow?.postMessage({ blogViz: 1, ...m }, "*");
   const onMessage = (e: MessageEvent) => {
     if (e.source !== frame.contentWindow || !e.data?.blogViz) return;
@@ -192,8 +195,14 @@ export function runViz(
     if (typeof d.height === "number" && !v.height) {
       const h = Math.min(6000, Math.max(80, d.height));
       // A page sized to its own window grows a little each time it is resized;
-      // stop following it after a while.
-      if (h > frame.offsetHeight && ++grown > 25) return;
+      // stop following it after a while. Growth seconds apart is a reader
+      // opening details, so only a quick run of it counts.
+      if (h > frame.offsetHeight) {
+        const now = Date.now();
+        grown = now - grownAt > 400 ? 1 : grown + 1;
+        grownAt = now;
+        if (grown > 25) return;
+      }
       frame.style.height = `${h}px`;
     }
     if (typeof d.error === "string") on.onError?.(d.error);
